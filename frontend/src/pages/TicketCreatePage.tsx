@@ -104,7 +104,7 @@ export default function TicketCreatePage() {
           <button type="submit" disabled={saving}>
             {saving ? 'Creating…' : 'Create ticket'}
           </button>
-          <a className="button-secondary" href="#/">
+          <a className="button-secondary" href="#/tickets">
             Cancel
           </a>
         </div>

@@ -13,12 +13,15 @@ export interface TicketQuery {
   size: number;
   status: TicketStatus | '';
   priority: TicketPriority | '';
+  /** true = only overdue tickets (spec 001 FR-010). */
+  overdue?: boolean;
 }
 
 export function listTickets(query: TicketQuery): Promise<TicketPage> {
   const params = new URLSearchParams({ page: String(query.page), size: String(query.size) });
   if (query.status) params.set('status', query.status);
   if (query.priority) params.set('priority', query.priority);
+  if (query.overdue) params.set('overdue', 'true');
   return request<TicketPage>(`/tickets?${params.toString()}`);
 }
 

@@ -33,6 +33,10 @@ export interface Ticket {
   priority: TicketPriority;
   created_by: number;
   created_at: string;
+  /** SLA due date, UTC ISO string set by the server (spec 001 FR-001, FR-006). */
+  due_at: string;
+  /** Computed by the server: open and past due (FR-005). Never recalculated in the UI. */
+  is_overdue: boolean;
 }
 
 export interface TicketPage {
@@ -62,4 +66,12 @@ export interface Comment {
 // No author_id: the API takes the author from the login token.
 export interface NewComment {
   body: string;
+}
+
+/** GET /dashboard/sla – counts for the tickets the user may see (spec 001 FR-008). */
+export interface SlaSummary {
+  open: number;
+  overdue: number;
+  due_today: number;
+  overdue_by_priority: Record<TicketPriority, number>;
 }

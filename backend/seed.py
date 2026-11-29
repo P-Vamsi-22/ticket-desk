@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 from app import config  # noqa: F401 - loads .env
 from app.database import engine
 from app.models import Comment, Ticket, TicketPriority, TicketStatus, User, UserRole
+from datetime import timedelta
+
+from app.clock import get_now
 from app.security import hash_password
+from app.sla import compute_due_at
 
 FIRST_NAMES = ["Ada", "Grace", "Alan", "Edsger", "Barbara", "Donald", "Radia", "Linus"]
 LAST_NAMES = ["Lovelace", "Hopper", "Turing", "Dijkstra", "Liskov", "Knuth", "Perlman", "Torvalds"]
@@ -80,14 +84,20 @@ def seed() -> None:
         db.flush()
 
         tickets = []
+        now = get_now()
         for i in range(15):
+            # Spread creation over the last 10 days so some open tickets are overdue (spec 001).
+            created_at = now - timedelta(hours=rng.randint(1, 240))
+            priority = rng.choice(list(TicketPriority))
             tickets.append(
                 Ticket(
                     title=TITLES[i % len(TITLES)],
                     description=DESCRIPTIONS[i % len(DESCRIPTIONS)],
                     status=rng.choice(list(TicketStatus)),
-                    priority=rng.choice(list(TicketPriority)),
+                    priority=priority,
                     created_by=rng.choice(users).id,
+                    created_at=created_at,
+                    due_at=compute_due_at(created_at, priority),
                 )
             )
         db.add_all(tickets)

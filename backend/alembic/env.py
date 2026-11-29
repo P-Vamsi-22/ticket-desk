@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -7,6 +8,9 @@ from app.database import Base
 from app import models  # noqa: F401 - ensure models are registered
 
 config = context.config
+# Same database as the app: DATABASE_URL wins over alembic.ini (used by the E2E run).
+if os.environ.get("DATABASE_URL"):
+    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 

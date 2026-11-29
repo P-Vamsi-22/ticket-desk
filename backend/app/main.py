@@ -4,8 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import config  # noqa: F401 - fail fast at startup if JWT_SECRET is missing
-from app.routers import auth, comments, tickets, users
+from app import config  # fails fast at startup if JWT_SECRET is missing
+from app.routers import auth, comments, dashboard, tickets, users
 
 app = FastAPI(title="Ticket API", version="0.1.0")
 
@@ -13,7 +13,7 @@ app = FastAPI(title="Ticket API", version="0.1.0")
 # Day 12: + Authorization header (Bearer token). No cookies are used, so no allow_credentials.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5174", "http://127.0.0.1:5174"],
+    allow_origins=config.CORS_ORIGINS,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
 )
@@ -22,6 +22,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(tickets.router)
 app.include_router(comments.router)
+app.include_router(dashboard.router)
 
 
 def problem_response(

@@ -31,3 +31,12 @@ ACCESS_TOKEN_MINUTES = int(os.environ.get("ACCESS_TOKEN_MINUTES", "30"))
 # Brute-force protection for /auth/token
 MAX_FAILED_LOGINS = 5
 LOCKOUT_SECONDS = 300
+
+# Browser origins allowed to call the API (CORS). The Playwright run uses its own UI port.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ORIGINS", "http://localhost:5174,http://127.0.0.1:5174"
+    ).split(",")
+    if origin.strip()
+]

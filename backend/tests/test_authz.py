@@ -18,6 +18,8 @@ MATRIX = [
     ("add comment on T",                "POST",   "/tickets/{T}/comments",         {"body": "hi"},           401,  201,   403,   201),
     ("get owner's profile",             "GET",    "/users/{OWNER}",                None,                     401,  200,   403,   200),
     ("who am I",                        "GET",    "/auth/me",                      None,                     401,  200,   200,   200),
+    ("SLA dashboard (own / all)",       "GET",    "/dashboard/sla",                None,                     401,  200,   200,   200),
+    ("overdue ticket list",             "GET",    "/tickets?overdue=true",         None,                     401,  200,   200,   200),
 ]
 CALLERS = ["anon", "owner", "other", "agent"]
 CASES = [

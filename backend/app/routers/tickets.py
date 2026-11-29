@@ -1,11 +1,22 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.clock import get_now
 from app.database import get_db
 from app.deps import ensure_ticket_access, get_current_user, is_agent, require_agent
 from app.models import Ticket, TicketPriority, TicketStatus, User
 from app.schemas import TicketCreate, TicketList, TicketOut, TicketUpdate
+from app.sla import compute_due_at, is_overdue
+
+OPEN_STATUSES = (TicketStatus.OPEN, TicketStatus.IN_PROGRESS)
+
+
+def overdue_clause(now: datetime):
+    """SQL version of app.sla.is_overdue: open and past due (FR-005, FR-010)."""
+    return Ticket.status.in_(OPEN_STATUSES) & (Ticket.due_at < now)
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -27,6 +38,13 @@ def get_ticket_or_404(ticket_id: int, db: Session) -> Ticket:
     return ticket
 
 
+def ticket_out(ticket: Ticket, now: datetime) -> TicketOut:
+    """TicketOut + the computed overdue flag (FR-005, FR-006)."""
+    out = TicketOut.model_validate(ticket)
+    out.is_overdue = is_overdue(ticket.status, ticket.due_at, now)
+    return out
+
+
 def get_accessible_ticket(ticket_id: int, db: Session, user: User) -> Ticket:
     """404 if it doesn't exist, 403 if it isn't yours (and you're not an agent)."""
     ticket = get_ticket_or_404(ticket_id, db)
@@ -39,12 +57,18 @@ def create_ticket(
     payload: TicketCreate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    now: datetime = Depends(get_now),
 ):
-    ticket = Ticket(**payload.model_dump(), created_by=user.id)  # owner comes from the token
+    ticket = Ticket(
+        **payload.model_dump(),
+        created_by=user.id,  # owner comes from the token
+        created_at=now,
+        due_at=compute_due_at(now, payload.priority),  # SLA set by the server only (FR-001)
+    )
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
-    return ticket
+    return ticket_out(ticket, now)
 
 
 @router.get("", response_model=TicketList)
@@ -53,8 +77,10 @@ def list_tickets(
     size: int = Query(default=20, ge=1, le=100),
     status_filter: TicketStatus | None = Query(default=None, alias="status"),
     priority: TicketPriority | None = None,
+    overdue: bool | None = Query(default=None, description="true = only overdue tickets"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    now: datetime = Depends(get_now),
 ):
     stmt = select(Ticket)
     count_stmt = select(func.count()).select_from(Ticket)
@@ -67,6 +93,10 @@ def list_tickets(
     if priority is not None:
         stmt = stmt.where(Ticket.priority == priority)
         count_stmt = count_stmt.where(Ticket.priority == priority)
+    if overdue is not None:  # FR-010
+        clause = overdue_clause(now) if overdue else ~overdue_clause(now)
+        stmt = stmt.where(clause)
+        count_stmt = count_stmt.where(clause)
 
     total = db.scalar(count_stmt)
     items = (
@@ -74,7 +104,9 @@ def list_tickets(
             stmt.order_by(Ticket.id).offset((page - 1) * size).limit(size)
         ).all()
     )
-    return TicketList(items=items, total=total, page=page, size=size)
+    return TicketList(
+        items=[ticket_out(t, now) for t in items], total=total, page=page, size=size
+    )
 
 
 @router.get("/{ticket_id}", response_model=TicketOut)
@@ -82,8 +114,9 @@ def get_ticket(
     ticket_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    now: datetime = Depends(get_now),
 ):
-    return get_accessible_ticket(ticket_id, db, user)
+    return ticket_out(get_accessible_ticket(ticket_id, db, user), now)
 
 
 @router.patch("/{ticket_id}", response_model=TicketOut)
@@ -92,6 +125,7 @@ def update_ticket(
     payload: TicketUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    now: datetime = Depends(get_now),
 ):
     ticket = get_accessible_ticket(ticket_id, db, user)
     updates = payload.model_dump(exclude_unset=True)
@@ -107,9 +141,12 @@ def update_ticket(
             )
     for field, value in updates.items():
         setattr(ticket, field, value)
+    if "priority" in updates:
+        # Recalculate from the creation time with the new priority (FR-004).
+        ticket.due_at = compute_due_at(ticket.created_at, ticket.priority)
     db.commit()
     db.refresh(ticket)
-    return ticket
+    return ticket_out(ticket, now)
 
 
 @router.delete("/{ticket_id}", status_code=status.HTTP_204_NO_CONTENT)

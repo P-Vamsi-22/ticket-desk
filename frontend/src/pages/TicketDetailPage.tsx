@@ -4,6 +4,7 @@ import { addComment, listComments } from '../api/comments';
 import { getTicket, updateTicket } from '../api/tickets';
 import CommentForm from '../components/CommentForm';
 import CommentList from '../components/CommentList';
+import DueCell from '../components/DueCell';
 import ErrorMessage from '../components/ErrorMessage';
 import Loading from '../components/Loading';
 import PriorityBadge from '../components/PriorityBadge';
@@ -56,7 +57,7 @@ export default function TicketDetailPage({ id }: { id: number }) {
         <section>
           <h1>No access</h1>
           <p className="state">This ticket belongs to someone else. You can only open your own tickets.</p>
-          <a href="#/">Back to tickets</a>
+          <a href="#/tickets">Back to tickets</a>
         </section>
       );
     }
@@ -65,7 +66,7 @@ export default function TicketDetailPage({ id }: { id: number }) {
         <section>
           <h1>Ticket not found</h1>
           <p className="state">{state.error.message}</p>
-          <a href="#/">Back to tickets</a>
+          <a href="#/tickets">Back to tickets</a>
         </section>
       );
     }
@@ -82,7 +83,7 @@ export default function TicketDetailPage({ id }: { id: number }) {
 
   return (
     <article className="ticket-detail">
-      <a className="back-link" href="#/">
+      <a className="back-link" href="#/tickets">
         ← Back to tickets
       </a>
       <h1>{ticket.title}</h1>
@@ -93,6 +94,14 @@ export default function TicketDetailPage({ id }: { id: number }) {
       <p className="meta">
         Ticket #{ticket.id} · created by user #{ticket.created_by} · {formatDate(ticket.created_at)}
       </p>
+      <dl className="sla-box">
+        <div>
+          <dt>Due (SLA)</dt>
+          <dd>
+            <DueCell ticket={ticket} />
+          </dd>
+        </div>
+      </dl>
 
       <h2>Description</h2>
       <p className="description">{ticket.description}</p>
