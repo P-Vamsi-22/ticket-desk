@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 export type Route =
-  | { name: 'list' }
+  | { name: 'dashboard' }
+  | { name: 'list'; overdue: boolean }
   | { name: 'new' }
   | { name: 'detail'; id: number }
   | { name: 'notFound' };
@@ -15,15 +16,18 @@ function getPath(): string {
   return window.location.hash.slice(1) || '/';
 }
 
-export function parseRoute(path: string): Route {
-  if (path === '/' || path === '/tickets') return { name: 'list' };
+export function parseRoute(hashPath: string): Route {
+  const [path, queryString = ''] = hashPath.split('?');
+  const query = new URLSearchParams(queryString);
+  if (path === '/' || path === '/dashboard') return { name: 'dashboard' };
+  if (path === '/tickets') return { name: 'list', overdue: query.get('overdue') === '1' };
   if (path === '/tickets/new') return { name: 'new' };
   const match = /^\/tickets\/(\d+)$/.exec(path);
   if (match) return { name: 'detail', id: Number(match[1]) };
   return { name: 'notFound' };
 }
 
-/** Tiny hash router (#/, #/tickets/new, #/tickets/5) – no extra dependency. */
+/** Tiny hash router (#/dashboard, #/tickets?overdue=1, #/tickets/5) – no extra dependency. */
 export function useHashRoute(): Route {
   return parseRoute(useSyncExternalStore(subscribe, getPath));
 }

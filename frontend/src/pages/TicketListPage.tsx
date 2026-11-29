@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { listTickets } from '../api/tickets';
+import { navigate } from '../hooks/useHashRoute';
 import { useSession } from '../hooks/useSession';
 import ErrorMessage from '../components/ErrorMessage';
 import Loading from '../components/Loading';
@@ -17,7 +18,8 @@ interface Result {
   error?: string;
 }
 
-export default function TicketListPage() {
+/** `overdue` comes from the URL (#/tickets?overdue=1) so the dashboard can link to it (FR-010). */
+export default function TicketListPage({ overdue }: { overdue: boolean }) {
   const [status, setStatus] = useState<TicketStatus | ''>('');
   const [priority, setPriority] = useState<TicketPriority | ''>('');
   const [page, setPage] = useState(1);
@@ -26,11 +28,11 @@ export default function TicketListPage() {
   const isAgent = useSession()?.user.role === 'AGENT';
 
   // Each combination of filters/page is one "query"; loading = no result for it yet.
-  const query = `${page}|${status}|${priority}|${reloadKey}`;
+  const query = `${page}|${status}|${priority}|${overdue}|${reloadKey}`;
 
   useEffect(() => {
     let ignore = false;
-    listTickets({ page, size: PAGE_SIZE, status, priority })
+    listTickets({ page, size: PAGE_SIZE, status, priority, overdue })
       .then((data) => {
         if (!ignore) setResult({ query, data });
       })
@@ -40,7 +42,7 @@ export default function TicketListPage() {
     return () => {
       ignore = true;
     };
-  }, [query, page, status, priority]);
+  }, [query, page, status, priority, overdue]);
 
   const loading = result?.query !== query;
 
@@ -52,7 +54,11 @@ export default function TicketListPage() {
     if (!result?.data || result.data.items.length === 0) {
       return (
         <p className="state">
-          {status || priority ? 'No tickets match these filters.' : 'No tickets yet. Create the first one.'}
+          {overdue && !status && !priority
+            ? 'Nothing is overdue. Nice work.'
+            : status || priority || overdue
+              ? 'No tickets match these filters.'
+              : 'No tickets yet. Create the first one.'}
         </p>
       );
     }
@@ -67,7 +73,16 @@ export default function TicketListPage() {
   return (
     <section>
       <div className="page-head">
-        <h1>{isAgent ? 'All tickets' : 'My tickets'}</h1>
+        <div>
+          <h1>{overdue ? 'Overdue tickets' : isAgent ? 'All tickets' : 'My tickets'}</h1>
+          <p className="page-sub">
+            {overdue
+              ? 'Open tickets past their SLA due date.'
+              : isAgent
+                ? 'Every ticket in the desk.'
+                : 'Tickets you raised.'}
+          </p>
+        </div>
         <a className="button" href="#/tickets/new">
           New ticket
         </a>
@@ -83,6 +98,8 @@ export default function TicketListPage() {
           setPriority(value);
           setPage(1);
         }}
+        overdue={overdue}
+        onOverdueChange={(value) => navigate(value ? '/tickets?overdue=1' : '/tickets')}
       />
       {renderContent()}
     </section>

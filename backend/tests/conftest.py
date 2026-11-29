@@ -4,6 +4,7 @@ import os
 os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
 
 from dataclasses import dataclass
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.clock import get_now
 from app.database import Base, get_db
 from app.main import app
 from app.models import User, UserRole
@@ -50,6 +52,23 @@ def client(session_factory):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+class FrozenClock:
+    """Settable "now" (naive UTC) for SLA tests; overrides app.clock.get_now."""
+
+    def __init__(self, now: datetime):
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+@pytest.fixture()
+def clock(client):
+    frozen = FrozenClock(datetime(2026, 11, 25, 4, 30))  # Wed 2026-11-25 10:00 IST
+    app.dependency_overrides[get_now] = frozen
+    return frozen
 
 
 @pytest.fixture(autouse=True)

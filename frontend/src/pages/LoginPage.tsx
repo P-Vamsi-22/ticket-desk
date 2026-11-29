@@ -32,7 +32,7 @@ export default function LoginPage() {
     setSaving(true);
     try {
       setSession(await login(email.trim(), password));
-      navigate('/');
+      navigate('/dashboard');
     } catch (err) {
       // 401 = wrong email or password (the API doesn't say which), 429 = too many attempts.
       if (err instanceof ApiError && err.status === 401) {
@@ -46,9 +46,15 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="narrow login">
+    <section className="login-card">
+      <div className="login-brand">
+        <span className="brand-mark" aria-hidden="true">
+          TD
+        </span>
+        Ticket Desk
+      </div>
       <h1>Log in</h1>
-      <p className="state">Log in to see and manage your tickets.</p>
+      <p className="page-sub">Track tickets and their SLA due dates.</p>
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormField id="email" label="Email" error={errors.email}>
           <input

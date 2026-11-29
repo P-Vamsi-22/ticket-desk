@@ -12,6 +12,8 @@ interface TicketFiltersProps {
   priority: TicketPriority | '';
   onStatusChange: (status: TicketStatus | '') => void;
   onPriorityChange: (priority: TicketPriority | '') => void;
+  overdue: boolean;
+  onOverdueChange: (overdue: boolean) => void;
 }
 
 export default function TicketFilters({
@@ -19,6 +21,8 @@ export default function TicketFilters({
   priority,
   onStatusChange,
   onPriorityChange,
+  overdue,
+  onOverdueChange,
 }: TicketFiltersProps) {
   return (
     <div className="filters">
@@ -52,6 +56,15 @@ export default function TicketFilters({
           ))}
         </select>
       </div>
+      <label className="toggle" htmlFor="filter-overdue">
+        <input
+          id="filter-overdue"
+          type="checkbox"
+          checked={overdue}
+          onChange={(event) => onOverdueChange(event.target.checked)}
+        />
+        Overdue only
+      </label>
     </div>
   );
 }

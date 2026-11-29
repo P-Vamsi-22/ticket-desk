@@ -69,13 +69,18 @@ Everything except `POST /users`, `POST /auth/token` and `GET /health` needs a Be
 
 ### Tickets
 - `POST /tickets` — create `{title, description, status?, priority?}`; owner = logged-in user → 201 / 422
-- `GET /tickets?page=1&size=20&status=&priority=` — paginated list (employees: own tickets only; agents: all)
+- `GET /tickets?page=1&size=20&status=&priority=&overdue=` — paginated list (employees: own tickets only; agents: all); `overdue=true` = only open tickets past their due date
 - `GET /tickets/{id}` — 200 / 403 not yours / 404
 - `PATCH /tickets/{id}` — partial update `{title?, description?, status?, priority?}` → 200 / 403 / 404 / 409 invalid status transition / 422
 - `DELETE /tickets/{id}` — agents only (cascades comments) → 204 / 403 / 404
 
+### Dashboard (Day 13, spec 001 SLA tracking)
+- `GET /dashboard/sla` — `{open, overdue, due_today, overdue_by_priority: {HIGH, MEDIUM, LOW}}`; employees: own tickets, agents: all → 200 / 401
+
 ### Comments
 - `POST /tickets/{id}/comments` — `{body}`; author = logged-in user → 201 / 403 / 404 / 422
 - `GET /tickets/{id}/comments` — list comments → 200 / 403 / 404
+
+Every ticket response includes `due_at` (UTC, `…Z`) and `is_overdue`. SLA: HIGH 1, MEDIUM 3, LOW 5 business days from creation (Mon–Fri, IST); recalculated when priority changes; RESOLVED/CLOSED are never overdue. Rules live in `app/sla.py`.
 
 Errors use RFC 7807 Problem Details JSON (`type`, `title`, `status`, `detail`).

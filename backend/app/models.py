@@ -63,6 +63,9 @@ class Ticket(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
+    # SLA due date (naive UTC), set from created_at + priority by app.sla.compute_due_at.
+    # Stored so the overdue filter and dashboard counts run in the database (research R1).
+    due_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
 
     creator: Mapped[User] = relationship(back_populates="tickets")
     comments: Mapped[list["Comment"]] = relationship(

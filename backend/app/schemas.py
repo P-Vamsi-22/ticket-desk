@@ -1,8 +1,20 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
 
 from app.models import TicketPriority, TicketStatus, UserRole
+
+
+def _utc_iso(value: datetime) -> str:
+    """The DB stores naive UTC; say so explicitly ("...Z") so browsers show local time correctly."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+# Datetime that is always returned as explicit UTC (research R2, FR-006).
+UtcDatetime = Annotated[datetime, PlainSerializer(_utc_iso, return_type=str)]
 
 
 class UserCreate(BaseModel):
@@ -50,7 +62,10 @@ class TicketOut(BaseModel):
     status: TicketStatus
     priority: TicketPriority
     created_by: int
-    created_at: datetime
+    created_at: UtcDatetime
+    # SLA (spec 001, data-model.md Ticket.due_at / Ticket.is_overdue): set by the server only.
+    due_at: UtcDatetime
+    is_overdue: bool = False
 
 
 class TicketList(BaseModel):
@@ -72,4 +87,19 @@ class CommentOut(BaseModel):
     ticket_id: int
     author_id: int
     body: str
-    created_at: datetime
+    created_at: UtcDatetime
+
+
+class PriorityCounts(BaseModel):
+    HIGH: int
+    MEDIUM: int
+    LOW: int
+
+
+class SlaSummary(BaseModel):
+    """Dashboard counts (spec 001 FR-008, data-model.md SlaSummary), scoped to the caller."""
+
+    open: int
+    overdue: int
+    due_today: int
+    overdue_by_priority: PriorityCounts
