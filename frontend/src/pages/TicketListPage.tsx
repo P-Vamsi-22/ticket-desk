@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { errorMessage } from '../api/client';
+import { listTickets } from '../api/tickets';
+import { useSession } from '../hooks/useSession';
+import ErrorMessage from '../components/ErrorMessage';
+import Loading from '../components/Loading';
+import Pagination from '../components/Pagination';
+import TicketFilters from '../components/TicketFilters';
+import TicketTable from '../components/TicketTable';
+import type { TicketPage, TicketPriority, TicketStatus } from '../types/ticket';
+
+const PAGE_SIZE = 5;
+
+interface Result {
+  query: string;
+  data?: TicketPage;
+  error?: string;
+}
+
+export default function TicketListPage() {
+  const [status, setStatus] = useState<TicketStatus | ''>('');
+  const [priority, setPriority] = useState<TicketPriority | ''>('');
+  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+  const isAgent = useSession()?.user.role === 'AGENT';
+
+  // Each combination of filters/page is one "query"; loading = no result for it yet.
+  const query = `${page}|${status}|${priority}|${reloadKey}`;
+
+  useEffect(() => {
+    let ignore = false;
+    listTickets({ page, size: PAGE_SIZE, status, priority })
+      .then((data) => {
+        if (!ignore) setResult({ query, data });
+      })
+      .catch((err: unknown) => {
+        if (!ignore) setResult({ query, error: errorMessage(err) });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [query, page, status, priority]);
+
+  const loading = result?.query !== query;
+
+  function renderContent() {
+    if (loading) return <Loading label="Loading tickets…" />;
+    if (result?.error) {
+      return <ErrorMessage message={result.error} onRetry={() => setReloadKey((k) => k + 1)} />;
+    }
+    if (!result?.data || result.data.items.length === 0) {
+      return (
+        <p className="state">
+          {status || priority ? 'No tickets match these filters.' : 'No tickets yet. Create the first one.'}
+        </p>
+      );
+    }
+    return (
+      <>
+        <TicketTable tickets={result.data.items} />
+        <Pagination page={page} size={PAGE_SIZE} total={result.data.total} onPageChange={setPage} />
+      </>
+    );
+  }
+
+  return (
+    <section>
+      <div className="page-head">
+        <h1>{isAgent ? 'All tickets' : 'My tickets'}</h1>
+        <a className="button" href="#/tickets/new">
+          New ticket
+        </a>
+      </div>
+      <TicketFilters
+        status={status}
+        priority={priority}
+        onStatusChange={(value) => {
+          setStatus(value);
+          setPage(1);
+        }}
+        onPriorityChange={(value) => {
+          setPriority(value);
+          setPage(1);
+        }}
+      />
+      {renderContent()}
+    </section>
+  );
+}

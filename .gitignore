@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Secrets and local data - never commit
+.env
+!frontend/.env
+*.db
+
+# Claude Code local settings (may hold personal data)
+.claude/settings.local.json
