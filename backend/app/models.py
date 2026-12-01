@@ -157,3 +157,86 @@ class TriageSuggestion(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(String(40))  # short code only, never text or keys
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+# ---------- Spec 004: ticket assistant agent ----------
+
+
+class AgentRunStatus(str, enum.Enum):
+    OK = "OK"  # the agent answered
+    MAX_STEPS = "MAX_STEPS"  # stopped at the step limit
+    FALLBACK = "FALLBACK"  # AI unavailable / error -> fixed message
+
+
+class AgentActionStatus(str, enum.Enum):
+    PENDING = "PENDING"  # proposed by the agent, nothing written yet
+    APPROVED = "APPROVED"  # a person approved it -> the comment was written
+    REJECTED = "REJECTED"
+
+
+class AgentRun(Base):
+    """One question to the assistant (spec 004 FR-006). Never stores the question or answer text."""
+
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)  # "api" | "mcp" | "eval"
+    status: Mapped[AgentRunStatus] = mapped_column(
+        _enum(AgentRunStatus), default=AgentRunStatus.OK, nullable=False
+    )
+    steps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    model: Mapped[str | None] = mapped_column(String(80))
+    prompt_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    tool_calls: Mapped[list["AgentToolCall"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", order_by="AgentToolCall.step"
+    )
+
+
+class AgentToolCall(Base):
+    """One tool call made during a run: which tool, with which arguments, and how it went."""
+
+    __tablename__ = "agent_tool_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    step: Mapped[int] = mapped_column(Integer, nullable=False)
+    tool: Mapped[str] = mapped_column(String(40), nullable=False)
+    args: Mapped[str] = mapped_column(String(500), nullable=False)  # JSON, comment body cut short
+    ok: Mapped[bool] = mapped_column(nullable=False, default=True)
+    result: Mapped[str] = mapped_column(String(200), nullable=False)  # short summary
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    run: Mapped[AgentRun] = relationship(back_populates="tool_calls")
+
+
+class AgentAction(Base):
+    """A write the agent proposed (add_comment). Written only after a person approves (FR-004)."""
+
+    __tablename__ = "agent_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    requested_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    ticket_id: Mapped[int] = mapped_column(
+        ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="add_comment")
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[AgentActionStatus] = mapped_column(
+        _enum(AgentActionStatus), default=AgentActionStatus.PENDING, nullable=False
+    )
+    comment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("comments.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
