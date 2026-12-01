@@ -164,3 +164,60 @@ class TriageLogItem(BaseModel):
     attempts: int
     error: str | None
     created_at: UtcDatetime
+
+
+# ---------- Spec 004: ticket assistant agent ----------
+
+
+class AgentAsk(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+
+class AgentActionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ticket_id: int
+    kind: str
+    body: str
+    status: Literal["PENDING", "APPROVED", "REJECTED"]
+    comment_id: int | None
+    created_at: UtcDatetime
+    decided_at: UtcDatetime | None
+
+
+class AgentAnswer(BaseModel):
+    run_id: int
+    status: Literal["OK", "MAX_STEPS", "FALLBACK"]
+    answer: str
+    steps: int
+    tools_called: list[str]
+    pending_actions: list[AgentActionOut]
+    latency_ms: int
+
+
+class AgentToolCallOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    step: int
+    tool: str
+    args: str
+    ok: bool
+    result: str
+    latency_ms: int
+
+
+class AgentRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    channel: str
+    status: Literal["OK", "MAX_STEPS", "FALLBACK"]
+    steps: int
+    model: str | None
+    prompt_version: str
+    latency_ms: int
+    error: str | None
+    created_at: UtcDatetime
+    tool_calls: list[AgentToolCallOut]

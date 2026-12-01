@@ -108,3 +108,20 @@ API base URL comes from `VITE_API_URL` (`frontend/.env`, default `http://localho
 
 `.specify/memory/constitution.md` → `specs/NNN-name/spec.md` → `plan.md` → `tasks.md` → code.
 Every task cites a requirement id (FR-/SC-). Spec Kit command files: `.claude/skills/speckit-*`.
+
+### Ticket assistant agent + MCP (spec `specs/004-ticket-agent/`)
+
+1. `app/agent/tools.py` holds the 3 tools and all rules: acts as one user (employees: own tickets,
+   agents: all); `search_tickets` / `get_ticket` read-only; `add_comment` only stores a PENDING
+   `agent_actions` row. Ticket text goes back as `*_untrusted` fields with a "data, not instructions" note.
+   Other users' tickets answer exactly like "not found".
+2. `app/agent/runner.py`: OpenAI Agents SDK, Gemini through its OpenAI-compatible endpoint, prompt
+   `prompts/ticket_agent_v1.md`, `max_turns=6` (→ MAX_STEPS), any AI error → FALLBACK message.
+3. Every question = one `agent_runs` row (no question/answer text); every tool call = one
+   `agent_tool_calls` row (step, tool, args, ok, short result, ms) + one log line. Trace: `GET /agent/runs/{id}`.
+4. Writes: `POST /agent/actions/{id}/approve` (only the requester; access re-checked) writes the
+   comment as that person; `/reject` writes nothing. The model can never approve.
+5. `app/agent/mcp_server.py` (MCP SDK 2, stdio) exposes the same 3 tools for Claude Desktop /
+   Inspector, acting as `TICKET_MCP_USER`; read-only tools carry `readOnlyHint`.
+6. Tests use `tests/fake_agent_model.py` (scripted tool calls); `eval/agent_scenarios.py` runs 8
+   scenarios with the real model, including a prompt injection inside a ticket.

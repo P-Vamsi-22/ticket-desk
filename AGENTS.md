@@ -11,11 +11,12 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - `backend/app/schemas.py` – Pydantic in/out; datetimes returned as UTC `Z`
 - `backend/app/security.py` – Argon2id passwords, JWT create/decode (HS256)
 - `backend/app/deps.py` – **auth gate**: `get_current_user` (401), `require_agent` (403), `ensure_ticket_access` (403)
-- `backend/app/routers/` – `auth` (login `/auth/token`, `/auth/me`), `users`, `tickets`, `comments`, `dashboard` (`/dashboard/sla`), `triage`
+- `backend/app/routers/` – `auth` (login `/auth/token`, `/auth/me`), `users`, `tickets`, `comments`, `dashboard` (`/dashboard/sla`), `triage`, `agent`
 - `backend/app/sla.py` – SLA rules (pure functions); `app/clock.py` – `get_now()`, the only "now"
 - `backend/app/llm.py` – **the only place that calls an LLM** (Gemini client, keyword fake, `get_llm()`)
 - `backend/app/triage/` – PII masking, prompt building, output schema, retry/fallback service
 - `backend/prompts/triage_v1.md` – the triage prompt (versioned; bump the version when it changes)
+- `backend/app/agent/` – ticket assistant: `tools.py` (scope + approval rules), `runner.py` (agent loop), `mcp_server.py`
 - `backend/alembic/versions/` – migrations 0001–0004
 - `frontend/src/api/` – `client.ts` (fetch + Bearer token + errors + streaming), `session.ts` (token in sessionStorage)
 - `frontend/src/hooks/useHashRoute.ts` – routes `#/dashboard`, `#/tickets?overdue=1`, `#/tickets/:id`
@@ -39,6 +40,7 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - Tests first for business rules; use the `clock` fixture, never real time, in tests.
 - Authorization is server-side only. Owner comes from the token, role from the DB.
   Employees see only their own tickets; only agents delete, triage existing tickets and read the AI log.
+  Agent/MCP tools: read-only except `add_comment`, which only drafts – a person approves via `/agent/actions/{id}/approve`.
 - Errors are Problem Details. Schema changes need an Alembic migration with a working downgrade.
 - SLA: HIGH 1 / MEDIUM 3 / LOW 5 business days, weekends skipped, IST. Call `app/sla.py`.
 - AI: mask PII before sending, validate output with `TriageResult`, retry once, then fall back to
