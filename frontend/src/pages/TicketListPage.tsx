@@ -10,7 +10,7 @@ import TicketFilters from '../components/TicketFilters';
 import TicketTable from '../components/TicketTable';
 import type { TicketPage, TicketPriority, TicketStatus } from '../types/ticket';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 interface Result {
   query: string;
@@ -55,10 +55,10 @@ export default function TicketListPage({ overdue }: { overdue: boolean }) {
       return (
         <p className="state">
           {overdue && !status && !priority
-            ? 'Nothing is overdue. Nice work.'
+            ? 'Nothing is overdue. Every open ticket is within its SLA.'
             : status || priority || overdue
-              ? 'No tickets match these filters.'
-              : 'No tickets yet. Create the first one.'}
+              ? 'No tickets match these filters. Clear a filter to see more.'
+              : 'No tickets yet. Use New ticket to raise the first one.'}
         </p>
       );
     }
@@ -71,7 +71,7 @@ export default function TicketListPage({ overdue }: { overdue: boolean }) {
   }
 
   return (
-    <section>
+    <section className="page">
       <div className="page-head">
         <div>
           <h1>{overdue ? 'Overdue tickets' : isAgent ? 'All tickets' : 'My tickets'}</h1>
@@ -83,9 +83,6 @@ export default function TicketListPage({ overdue }: { overdue: boolean }) {
                 : 'Tickets you raised.'}
           </p>
         </div>
-        <a className="button" href="#/tickets/new">
-          New ticket
-        </a>
       </div>
       <TicketFilters
         status={status}

@@ -18,7 +18,7 @@ export default function Pagination({ page, size, total, onPageChange }: Paginati
         Previous
       </button>
       <span>
-        Page {page} of {pages} · {total} tickets
+        Page {page} of {pages}, {total} ticket{total === 1 ? '' : 's'}
       </span>
       <button
         type="button"

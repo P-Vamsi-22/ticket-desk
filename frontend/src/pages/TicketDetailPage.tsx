@@ -7,6 +7,7 @@ import CommentList from '../components/CommentList';
 import DueCell from '../components/DueCell';
 import ErrorMessage from '../components/ErrorMessage';
 import Loading from '../components/Loading';
+import PersonName from '../components/PersonName';
 import PriorityBadge from '../components/PriorityBadge';
 import StatusBadge from '../components/StatusBadge';
 import StatusChanger from '../components/StatusChanger';
@@ -54,19 +55,19 @@ export default function TicketDetailPage({ id }: { id: number }) {
   if (state.error) {
     if (state.error instanceof ApiError && state.error.status === 403) {
       return (
-        <section>
+        <section className="page">
           <h1>No access</h1>
           <p className="state">This ticket belongs to someone else. You can only open your own tickets.</p>
-          <a href="#/tickets">Back to tickets</a>
+          <a href="#/tickets">Go to all tickets</a>
         </section>
       );
     }
     if (state.error instanceof ApiError && state.error.status === 404) {
       return (
-        <section>
+        <section className="page">
           <h1>Ticket not found</h1>
           <p className="state">{state.error.message}</p>
-          <a href="#/tickets">Back to tickets</a>
+          <a href="#/tickets">Go to all tickets</a>
         </section>
       );
     }
@@ -82,36 +83,61 @@ export default function TicketDetailPage({ id }: { id: number }) {
   if (!ticket) return null;
 
   return (
-    <article className="ticket-detail">
+    <article className="page ticket-detail">
       <a className="back-link" href="#/tickets">
-        ← Back to tickets
+        All tickets
       </a>
-      <h1>{ticket.title}</h1>
-      <div className="badges">
-        <StatusBadge status={ticket.status} />
-        <PriorityBadge priority={ticket.priority} />
-      </div>
-      <p className="meta">
-        Ticket #{ticket.id} · created by user #{ticket.created_by} · {formatDate(ticket.created_at)}
-      </p>
-      <dl className="sla-box">
-        <div>
-          <dt>Due (SLA)</dt>
-          <dd>
-            <DueCell ticket={ticket} />
-          </dd>
+      <div className="detail-grid">
+        <div className="detail-main">
+          <p className="ticket-number">Ticket {ticket.id}</p>
+          <h1>{ticket.title}</h1>
+          <p className="description">{ticket.description}</p>
+
+          <h2>
+            Comments <span className="count">{comments.length}</span>
+          </h2>
+          <CommentList comments={comments} />
+          <CommentForm onAdd={addNewComment} />
         </div>
-      </dl>
 
-      <h2>Description</h2>
-      <p className="description">{ticket.description}</p>
-
-      <h2>Status</h2>
-      <StatusChanger key={ticket.status} current={ticket.status} onChange={changeStatus} />
-
-      <h2>Comments ({comments.length})</h2>
-      <CommentList comments={comments} />
-      <CommentForm onAdd={addNewComment} />
+        <aside className="detail-side" aria-label="Ticket details">
+          <dl className="sla-box">
+            <div>
+              <dt>Due (SLA)</dt>
+              <dd>
+                <DueCell ticket={ticket} />
+              </dd>
+            </div>
+          </dl>
+          <dl className="facts">
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={ticket.status} />
+              </dd>
+            </div>
+            <div>
+              <dt>Priority</dt>
+              <dd>
+                <PriorityBadge priority={ticket.priority} />
+              </dd>
+            </div>
+            <div>
+              <dt>Raised by</dt>
+              <dd>
+                <PersonName id={ticket.created_by} />
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>
+                <time dateTime={ticket.created_at}>{formatDate(ticket.created_at)}</time>
+              </dd>
+            </div>
+          </dl>
+          <StatusChanger key={ticket.status} current={ticket.status} onChange={changeStatus} />
+        </aside>
+      </div>
     </article>
   );
 }

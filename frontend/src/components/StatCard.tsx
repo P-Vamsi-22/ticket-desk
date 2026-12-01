@@ -3,22 +3,21 @@ interface StatCardProps {
   value: number;
   hint: string;
   tone?: 'neutral' | 'danger' | 'warning';
-  /** When set, the whole card is a link (e.g. Overdue → #/tickets?overdue=1). */
+  /** When set, the figure is a link (e.g. Overdue → #/tickets?overdue=1). */
   href?: string;
   linkLabel?: string;
 }
 
-/** One dashboard number (spec 001 FR-008). Tone is extra; the label always says what it is. */
+/** One dashboard count (spec 001 FR-008): a quiet figure, the label always says what it is. */
 export default function StatCard({ label, value, hint, tone = 'neutral', href, linkLabel }: StatCardProps) {
   const body = (
     <>
-      <span className="stat-label">{label}</span>
       <span className="stat-value">{value}</span>
-      <span className="stat-hint">{hint}</span>
-      {href && <span className="stat-link">{linkLabel ?? 'View'} →</span>}
+      <span className="stat-label">{label}</span>
+      <span className="stat-hint">{href ? (linkLabel ?? hint) : hint}</span>
     </>
   );
-  const className = `stat-card tone-${tone}`;
+  const className = `stat-card tone-${tone}${value === 0 ? ' is-zero' : ''}`;
   return href ? (
     <a className={`${className} is-link`} href={href} aria-label={`${label}: ${value}. ${linkLabel ?? 'View'}`}>
       {body}

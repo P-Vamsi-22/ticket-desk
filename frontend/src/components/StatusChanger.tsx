@@ -24,7 +24,7 @@ export default function StatusChanger({ current, onChange }: StatusChangerProps)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError(
-          `Invalid status change: ${STATUS_LABELS[current]} → ${STATUS_LABELS[next]} is not allowed.`,
+          `${STATUS_LABELS[current]} tickets can't move to ${STATUS_LABELS[next]}. Pick one of the allowed statuses.`,
         );
       } else {
         setError(errorMessage(err));
@@ -34,13 +34,14 @@ export default function StatusChanger({ current, onChange }: StatusChangerProps)
   }
 
   const hint = allowed.length
-    ? `Allowed next: ${allowed.map((status) => STATUS_LABELS[status]).join(' or ')}`
+    ? `Can move to ${allowed.map((status) => STATUS_LABELS[status]).join(' or ')}`
     : 'Closed tickets cannot change status.';
 
   return (
     <form className="status-changer" onSubmit={handleSubmit} noValidate>
+      <h2 className="side-heading">Change status</h2>
       <div className="field">
-        <label htmlFor="next-status">New status</label>
+        <label htmlFor="next-status">Move to</label>
         <select
           id="next-status"
           value={next}

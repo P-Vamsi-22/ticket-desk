@@ -1,0 +1,20 @@
+---
+description: FastAPI / SQLAlchemy patterns for the backend
+globs: backend/**/*.py
+alwaysApply: false
+---
+# Backend – FastAPI patterns (Auto Attached: backend/**/*.py)
+
+- When this rule is applied, add `backend-fastapi` to the "Rules used" line.
+- Routers live in `app/routers/`, one per resource, `APIRouter(prefix=..., tags=[...])`, included in `app/main.py`.
+- Every protected endpoint takes `user: User = Depends(get_current_user)` from `app/deps.py`.
+  Agent-only → `Depends(require_agent)`. Single ticket → `ensure_ticket_access(ticket, user)`.
+  Never accept `role`, `created_by`, `created_at` or `due_at` from the client.
+- DB session via `db: Session = Depends(get_db)`; SQLAlchemy 2 style (`select(...)`, `db.scalar`, `db.scalars`).
+- Request/response shapes are Pydantic models in `app/schemas.py`; set `response_model` on every route.
+  Datetimes out use `UtcDatetime` (UTC with `Z`).
+- Errors: raise `HTTPException` with the right code (400/401/403/404/409/422); `main.py` turns it into Problem Details.
+- "Now" comes from `app.clock.get_now()` (injectable); SLA maths only in `app/sla.py`.
+- Schema change → new Alembic revision in `alembic/versions/` with `upgrade` and `downgrade` (backfill data if needed).
+- Tests in `backend/tests/` with the `client` and `clock` fixtures and the `login` helper from `conftest.py`;
+  add a row to the authZ matrix in `test_authz.py` for every new endpoint.

@@ -1,0 +1,21 @@
+---
+description: React / TypeScript patterns for the frontend
+globs: frontend/**/*.tsx
+alwaysApply: false
+---
+# Frontend – React patterns (Auto Attached: frontend/**/*.tsx)
+
+- When this rule is applied, add `frontend-react` to the "Rules used" line.
+- React 19 function components + hooks, typed props and state; no `any` (tsc fails on unused locals/params).
+- All HTTP goes through `src/api/*.ts` (which uses `client.ts` for the Bearer token and error handling);
+  components never call `fetch` directly. Types for API data live in `src/types/`.
+- Routing is the hash router in `src/hooks/useHashRoute.ts` (`#/dashboard`, `#/tickets?overdue=1`, `#/tickets/:id`).
+  Add a route there, not a new router library.
+- Pages in `src/pages/`, reusable parts in `src/components/`; one component per file, PascalCase names.
+- Every data view handles loading (`Loading`), error (`ErrorMessage`) and empty states.
+- Styles in `App.css` using the tokens from `index.css` (light + dark). No inline colours.
+- Follow `docs/design.md` (made with the frontend-design skill): one font (Atkinson Hyperlegible Next),
+  red only for overdue, amber for due today, teal for actions; sentence case, no all-caps labels.
+- Accessible: real `<button>`/`<label>`, status shown with icon + text (not colour only), keyboard usable.
+- Never use `dangerouslySetInnerHTML`. Show the server's time with `formatDate`/`formatRelative` from `src/utils/format.ts`.
+- The UI only hides actions; the API enforces permissions.

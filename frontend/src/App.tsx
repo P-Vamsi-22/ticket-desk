@@ -29,7 +29,7 @@ export default function App() {
       {route.name === 'new' && <TicketCreatePage />}
       {route.name === 'detail' && <TicketDetailPage key={route.id} id={route.id} />}
       {route.name === 'notFound' && (
-        <section>
+        <section className="page">
           <h1>Page not found</h1>
           <a href="#/dashboard">Go to the dashboard</a>
         </section>
