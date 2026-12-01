@@ -1,0 +1,21 @@
+id,expected,suggested,priority,correct,valid,attempts,input_tokens,output_tokens,latency_ms,pii_sent,error,title
+1,ACCESS,ACCESS,HIGH,yes,yes,1,461,41,1171,no,,Can't log in after password reset
+2,ACCESS,ACCESS,HIGH,yes,yes,1,447,31,925,no,,Account locked
+3,ACCESS,ACCESS,MEDIUM,yes,yes,1,454,42,1067,no,,No access to the finance folder
+4,ACCESS,ACCESS,HIGH,yes,yes,1,454,48,1155,no,,2FA codes not arriving
+5,BUG,BUG,MEDIUM,yes,yes,1,453,29,1250,no,,Export to PDF crashes
+6,BUG,BUG,MEDIUM,yes,yes,1,451,40,833,no,,Dashboard shows wrong totals
+7,BUG,BUG,MEDIUM,yes,yes,1,446,42,863,no,,Page keeps loading
+8,BUG,BUG,MEDIUM,yes,yes,1,457,31,902,no,,Error 500 when saving a comment
+9,FEATURE,FEATURE,LOW,yes,yes,1,453,43,978,no,,Dark mode for the mobile view
+10,FEATURE,FEATURE,LOW,yes,yes,1,452,38,1098,no,,Please add CSV export of tickets
+11,FEATURE,FEATURE,LOW,yes,yes,1,453,48,1061,no,,Notify me when a ticket changes
+12,BILLING,BILLING,HIGH,yes,yes,1,459,42,1316,no,,Charged twice this month
+13,BILLING,BILLING,MEDIUM,yes,yes,1,450,42,983,no,,Wrong GST number on invoice
+14,BILLING,BILLING,LOW,yes,yes,1,451,33,1060,no,,Cancel subscription
+15,HOWTO,HOWTO,LOW,yes,yes,1,451,32,1210,no,,How do I change my notification settings?
+16,HOWTO,HOWTO,LOW,yes,yes,1,449,45,933,no,,How to attach a screenshot
+17,HOWTO,HOWTO,LOW,yes,yes,1,457,37,1008,no,,Question about priorities
+18,OTHER,OTHER,LOW,yes,yes,1,444,30,1026,no,,Thank you
+19,OTHER,OTHER,LOW,yes,yes,1,444,41,954,no,,Office coffee machine
+20,OTHER,OTHER,LOW,yes,yes,1,446,37,1255,no,,Team lunch next Friday

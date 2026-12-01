@@ -40,3 +40,11 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+# AI triage (spec 003). The key is read from the environment / .env only (FR-010).
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+# "gemini" (real model) or "fake" (keyword-based, no network: Playwright and offline demos)
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").strip().lower()
+# Per attempt; 2 attempts + 1 s backoff keeps a suggestion under 25 s (research R3).
+LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "12"))

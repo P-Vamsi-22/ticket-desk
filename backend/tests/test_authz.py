@@ -20,6 +20,10 @@ MATRIX = [
     ("who am I",                        "GET",    "/auth/me",                      None,                     401,  200,   200,   200),
     ("SLA dashboard (own / all)",       "GET",    "/dashboard/sla",                None,                     401,  200,   200,   200),
     ("overdue ticket list",             "GET",    "/tickets?overdue=true",         None,                     401,  200,   200,   200),
+    ("AI suggest (spec 003)",           "POST",   "/triage/suggest",               {"title": "t", "description": "d"}, 401, 200, 200, 200),
+    ("AI triage T (agents only)",       "POST",   "/tickets/{T}/triage",           None,                     401,  403,   403,   200),
+    ("AI reply stream T (agents only)", "POST",   "/tickets/{T}/triage/reply/stream", None,                  401,  403,   403,   200),
+    ("AI suggestion log (agents only)", "GET",    "/triage/suggestions",           None,                     401,  403,   403,   200),
 ]
 CALLERS = ["anon", "owner", "other", "agent"]
 CASES = [

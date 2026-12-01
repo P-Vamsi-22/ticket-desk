@@ -1,8 +1,21 @@
 export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 export type TicketPriority = 'LOW' | 'MEDIUM' | 'HIGH';
+/** Fixed category list (spec 003 FR-001). null on a ticket = "Uncategorised". */
+export type TicketCategory = 'ACCESS' | 'BUG' | 'FEATURE' | 'BILLING' | 'HOWTO' | 'OTHER';
 
 export const STATUSES: TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 export const PRIORITIES: TicketPriority[] = ['LOW', 'MEDIUM', 'HIGH'];
+
+export const CATEGORIES: TicketCategory[] = ['ACCESS', 'BUG', 'FEATURE', 'BILLING', 'HOWTO', 'OTHER'];
+
+export const CATEGORY_LABELS: Record<TicketCategory, string> = {
+  ACCESS: 'Access & login',
+  BUG: 'Bug',
+  FEATURE: 'Feature request',
+  BILLING: 'Billing',
+  HOWTO: 'How-to question',
+  OTHER: 'Other',
+};
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   OPEN: 'Open',
@@ -31,6 +44,7 @@ export interface Ticket {
   description: string;
   status: TicketStatus;
   priority: TicketPriority;
+  category: TicketCategory | null;
   created_by: number;
   created_at: string;
   /** SLA due date, UTC ISO string set by the server (spec 001 FR-001, FR-006). */
@@ -51,9 +65,29 @@ export interface NewTicket {
   title: string;
   description: string;
   priority: TicketPriority;
+  category: TicketCategory | null;
+  /** The AI suggestion this was saved from; the server records accepted/overridden (spec 003). */
+  triage_suggestion_id?: number;
 }
 
-export type TicketUpdate = Partial<Pick<Ticket, 'title' | 'description' | 'status' | 'priority'>>;
+export type TicketUpdate = Partial<
+  Pick<Ticket, 'title' | 'description' | 'status' | 'priority' | 'category'>
+> & { triage_suggestion_id?: number };
+
+/** POST /triage/suggest and /tickets/{id}/triage (spec 003 contracts/api.md). */
+export interface TriageSuggestion {
+  suggestion_id: number;
+  source: 'ai' | 'fallback';
+  category: TicketCategory | null;
+  priority: TicketPriority | null;
+  reason: string | null;
+  /** Draft reply – agent triage only. */
+  reply: string | null;
+  /** Manual-triage message when source is 'fallback'. */
+  message: string | null;
+  model: string | null;
+  latency_ms: number;
+}
 
 export interface Comment {
   id: number;

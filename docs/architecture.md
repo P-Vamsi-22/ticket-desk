@@ -1,27 +1,33 @@
 # Ticket Desk – Architecture
 
 Support-ticket app. Employees raise tickets, agents work on them, every ticket has an SLA due
-date. One repo, three parts: `backend/` (API), `frontend/` (UI), `e2e/` (browser test).
+date, and AI suggests a category, priority and first reply. One repo, three parts: `backend/`
+(API), `frontend/` (UI), `e2e/` (browser test).
 
 ```
 Browser (React UI :5174) --fetch + Bearer JWT--> FastAPI (:8001) --SQLAlchemy--> SQLite (ticket.db)
+                                                      |
+                                                      +--(masked text, timeout, retry)--> Gemini API
 ```
 
 ## 1. Backend – `backend/` (FastAPI, SQLAlchemy 2, Alembic, Python 3.13, uv)
 
 | File | Job |
 | --- | --- |
-| `app/main.py` | Creates the app, CORS (`config.CORS_ORIGINS`), includes routers, turns every error into Problem Details (`application/problem+json`) |
-| `app/config.py` | Reads settings from env / `backend/.env`; refuses to start if `JWT_SECRET` < 32 chars |
+| `app/main.py` | Creates the app, CORS (`config.CORS_ORIGINS`), includes routers, turns every error into Problem Details (`application/problem+json`), sets up the `app` log |
+| `app/config.py` | Reads settings from env / `backend/.env`; refuses to start if `JWT_SECRET` < 32 chars; AI settings (`GEMINI_*`, `LLM_PROVIDER`, `LLM_TIMEOUT_SECONDS`) |
 | `app/database.py` | Engine + `get_db()` session dependency; `DATABASE_URL` env (default `sqlite:///./ticket.db`) |
-| `app/models.py` | `User` (role EMPLOYEE/AGENT, Argon2 `password_hash`), `Ticket` (status, priority, `created_by`, `created_at`, `due_at`), `Comment` |
+| `app/models.py` | `User` (role EMPLOYEE/AGENT, Argon2 `password_hash`), `Ticket` (status, priority, category, `created_by`, `created_at`, `due_at`), `Comment`, `TriageSuggestion` |
 | `app/schemas.py` | Pydantic in/out models; datetimes sent as UTC with `Z` (`UtcDatetime`) |
 | `app/security.py` | Argon2id hash/verify, JWT create/decode (HS256, `sub`/`exp`/`iat` required) |
 | `app/deps.py` | `get_current_user` (401), `require_agent` (403), `ensure_ticket_access` (403 if not owner and not agent) |
 | `app/sla.py` | Pure SLA rules: `compute_due_at`, `is_overdue`, `end_of_ist_day` |
 | `app/clock.py` | `get_now()` – the only source of "now"; tests replace it with a frozen clock |
+| `app/llm.py` | `LLMClient` interface, `GeminiClient` (JSON schema output, timeout, usage, streaming), `KeywordFakeLLM`, `get_llm()` |
+| `app/triage/` | `pii.py` (mask emails/phones), `prompt.py` (loads `prompts/triage_v1.md`), `schema.py` (`TriageResult`), `service.py` (retry, fallback, logging, accepted/overridden) |
 | `app/routers/*.py` | HTTP endpoints (below) |
-| `alembic/versions/` | 0001 initial, 0002 auth (users + password/role), 0003 `due_at` + backfill |
+| `alembic/versions/` | 0001 initial, 0002 auth, 0003 `due_at` + backfill, 0004 category + `triage_suggestions` |
+| `eval/` | 20 synthetic tickets + `run_eval.py` (accuracy, valid %, tokens, latency) |
 
 ### Endpoints
 
@@ -32,11 +38,15 @@ Browser (React UI :5174) --fetch + Bearer JWT--> FastAPI (:8001) --SQLAlchemy-->
 | `POST /users` | anyone | sign-up, always EMPLOYEE (agents only via `seed.py`) |
 | `GET /users/{id}` | self or agent | |
 | `GET /tickets` | logged in | employees see only their own; filters `status`, `priority`, `overdue`; paged |
-| `POST /tickets` | logged in | owner = token user; server sets `created_at` and `due_at` |
-| `GET/PATCH /tickets/{id}` | owner or agent | PATCH priority → `due_at` recalculated |
+| `POST /tickets` | logged in | owner = token user; server sets `created_at` and `due_at`; optional `category`, `triage_suggestion_id` |
+| `GET/PATCH /tickets/{id}` | owner or agent | PATCH priority → `due_at` recalculated; `triage_suggestion_id` → outcome recorded |
 | `DELETE /tickets/{id}` | agent only | |
 | `GET/POST /tickets/{id}/comments` | owner or agent | |
 | `GET /dashboard/sla` | logged in | open, overdue, due_today, overdue_by_priority (scoped like the list) |
+| `POST /triage/suggest` | logged in | category + priority + reason for a ticket being written; fallback on failure |
+| `POST /tickets/{id}/triage` | agent only | category + priority + reason + draft reply |
+| `POST /tickets/{id}/triage/reply/stream` | agent only | draft reply as streamed plain text; 503 if it cannot start |
+| `GET /triage/suggestions` | agent only | suggestion log: suggested vs final, outcome, tokens, latency |
 
 ### Authentication and authorization (where auth is handled)
 
@@ -58,14 +68,27 @@ Browser (React UI :5174) --fetch + Bearer JWT--> FastAPI (:8001) --SQLAlchemy-->
   status OPEN/IN_PROGRESS and `now > due_at`. RESOLVED/CLOSED are never overdue.
 - Times are stored as naive UTC in SQLite and returned with `Z`.
 
+### AI triage (spec `specs/003-ai-triage/`)
+
+1. `pii.prepare_text` masks emails → `[EMAIL]` and phones → `[PHONE]`, cuts the description to 4,000 chars.
+2. `prompt.ticket_message` wraps the text in `<ticket>` tags; the system prompt comes from
+   `backend/prompts/triage_v1.md` (version `triage-v1` stored on every suggestion).
+3. `service.call_with_retry`: timeout per attempt (`LLM_TIMEOUT_SECONDS`, default 12 s), at most 2
+   attempts, 1 s wait; retries timeout / 429 / 5xx / network / invalid output; no retry on other 4xx.
+4. Output must validate as `TriageResult` (category from the 6, priority, reason, reply for agents);
+   anything else counts as invalid. Failure → `source: "fallback"` + manual-triage message.
+5. Every call is stored in `triage_suggestions` with tokens and latency; when a ticket is saved
+   with `triage_suggestion_id`, the server compares the values and sets ACCEPTED or OVERRIDDEN.
+6. Tests use a scripted fake (`tests/fake_llm.py`); Playwright and offline demos use `LLM_PROVIDER=fake`.
+
 ## 2. Frontend – `frontend/` (React 19, Vite, TypeScript, no router library)
 
 | Folder | Job |
 | --- | --- |
-| `src/api/` | `client.ts` (fetch wrapper, token, Problem Details errors), `auth.ts`, `tickets.ts`, `comments.ts`, `dashboard.ts`, `users.ts` (names), `session.ts` |
+| `src/api/` | `client.ts` (fetch wrapper, token, Problem Details errors, `streamText`), `auth.ts`, `tickets.ts`, `comments.ts`, `dashboard.ts`, `users.ts` (names), `triage.ts`, `session.ts` |
 | `src/hooks/` | `useHashRoute` (`#/dashboard`, `#/tickets?overdue=1`, `#/tickets/:id`, `#/tickets/new`), `useSession` |
-| `src/pages/` | Login, Dashboard, TicketList, TicketDetail, TicketCreate |
-| `src/components/` | Layout + TopBar, DueLine (dashboard), SlaPicture (login), TicketTable, TicketFilters, StatCard, DueCell, OverdueBadge, Priority/Status marks, PersonName, Pagination, forms |
+| `src/pages/` | Login, Dashboard, TicketList, TicketDetail (+ AI triage panel for agents), TicketCreate (+ Suggest) |
+| `src/components/` | Layout + TopBar, DueLine (dashboard), SlaPicture (login), AiTriagePanel, CategoryBadge, TicketTable, TicketFilters, StatCard, DueCell, OverdueBadge, Priority/Status marks, PersonName, Pagination, forms |
 | `src/types/` | TypeScript shapes matching the API (`ticket.ts`, `auth.ts`) |
 | `src/App.css`, `src/index.css` | All styles; tokens in `index.css` (light + dark). Design plan: `docs/design.md` |
 | `src/utils/` | `format.ts` (dates, "due in", "overdue by"), `istCalendar.ts` (IST days for the due line – display only) |
@@ -76,8 +99,9 @@ API base URL comes from `VITE_API_URL` (`frontend/.env`, default `http://localho
 
 | Where | What | Run |
 | --- | --- | --- |
-| `backend/tests/` | pytest: unit (`test_sla.py`), API, auth, authZ matrix (`test_authz.py`); `conftest.py` gives an in-memory DB and a frozen `clock` | `cd backend && uv run pytest` |
-| `e2e/tests/sla.spec.ts` | Playwright: login → dashboard → Overdue → ticket; own `e2e.db`, API :8011, UI :5175 | `cd e2e && npx playwright test` |
+| `backend/tests/` | pytest: unit (`test_sla.py`, `test_pii.py`, `test_triage_service.py`, `test_llm_client.py`), API, auth, authZ matrix (`test_authz.py`); `conftest.py` gives an in-memory DB, a frozen `clock` and forces the fake LLM | `cd backend && uv run pytest` |
+| `e2e/tests/` | Playwright: SLA dashboard → overdue → ticket; AI suggest + override on the New ticket form; own `e2e.db`, API :8011, UI :5175, fake LLM | `cd e2e && npx playwright test` |
+| `backend/eval/` | Real-model evaluation on 20 synthetic tickets | `cd backend && uv run python eval/run_eval.py` |
 | `frontend/` | type check + lint | `npm run build && npm run lint` |
 
 ## 4. How we build features (Spec Kit)

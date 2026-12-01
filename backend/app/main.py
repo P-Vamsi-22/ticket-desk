@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -5,7 +7,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config  # fails fast at startup if JWT_SECRET is missing
-from app.routers import auth, comments, dashboard, tickets, users
+from app.routers import auth, comments, dashboard, tickets, triage, users
 
 app = FastAPI(title="Ticket API", version="0.1.0")
 
@@ -23,6 +25,15 @@ app.include_router(users.router)
 app.include_router(tickets.router)
 app.include_router(comments.router)
 app.include_router(dashboard.router)
+app.include_router(triage.router)
+
+# Spec 003: one INFO line per AI suggestion (tokens, latency, outcome – never ticket text or keys).
+_app_log = logging.getLogger("app")
+if not _app_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(logging.INFO)
 
 
 def problem_response(

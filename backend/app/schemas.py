@@ -3,7 +3,17 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
 
-from app.models import TicketPriority, TicketStatus, UserRole
+from typing import Literal
+
+from app.models import (
+    TicketCategory,
+    TicketPriority,
+    TicketStatus,
+    TriageKind,
+    TriageOutcome,
+    TriageSource,
+    UserRole,
+)
 
 
 def _utc_iso(value: datetime) -> str:
@@ -44,6 +54,9 @@ class TicketCreate(BaseModel):
     description: str = Field(min_length=1)
     status: TicketStatus = TicketStatus.OPEN
     priority: TicketPriority = TicketPriority.MEDIUM
+    category: TicketCategory | None = None
+    # Spec 003: the AI suggestion this ticket was saved from; the server records accepted/overridden.
+    triage_suggestion_id: int | None = None
 
 
 class TicketUpdate(BaseModel):
@@ -51,6 +64,8 @@ class TicketUpdate(BaseModel):
     description: str | None = Field(default=None, min_length=1)
     status: TicketStatus | None = None
     priority: TicketPriority | None = None
+    category: TicketCategory | None = None
+    triage_suggestion_id: int | None = None
 
 
 class TicketOut(BaseModel):
@@ -61,6 +76,7 @@ class TicketOut(BaseModel):
     description: str
     status: TicketStatus
     priority: TicketPriority
+    category: TicketCategory | None = None
     created_by: int
     created_at: UtcDatetime
     # SLA (spec 001, data-model.md Ticket.due_at / Ticket.is_overdue): set by the server only.
@@ -103,3 +119,48 @@ class SlaSummary(BaseModel):
     overdue: int
     due_today: int
     overdue_by_priority: PriorityCounts
+
+
+# --- AI triage (spec 003, contracts/api.md) ---------------------------------------------------
+
+
+class TriageRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=5000)
+
+
+class TriageSuggestionOut(BaseModel):
+    suggestion_id: int
+    source: Literal["ai", "fallback"]
+    category: TicketCategory | None = None
+    priority: TicketPriority | None = None
+    reason: str | None = None
+    reply: str | None = None  # agent triage only
+    message: str | None = None  # set on fallback
+    model: str | None = None
+    latency_ms: int
+
+
+class TriageLogItem(BaseModel):
+    """One row of the suggestion log (no ticket text, no key)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: TriageKind
+    requested_by: int
+    ticket_id: int | None
+    source: TriageSource
+    suggested_category: TicketCategory | None
+    suggested_priority: TicketPriority | None
+    final_category: TicketCategory | None
+    final_priority: TicketPriority | None
+    outcome: TriageOutcome
+    prompt_version: str
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    latency_ms: int
+    attempts: int
+    error: str | None
+    created_at: UtcDatetime

@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 from app.clock import get_now
 from app.database import get_db
 from app.deps import ensure_ticket_access, get_current_user, is_agent, require_agent
-from app.models import Ticket, TicketPriority, TicketStatus, User
+from app.models import Ticket, TicketPriority, TicketStatus, TriageSuggestion, User
 from app.schemas import TicketCreate, TicketList, TicketOut, TicketUpdate
 from app.sla import compute_due_at, is_overdue
+from app.triage.service import record_outcome
 
 OPEN_STATUSES = (TicketStatus.OPEN, TicketStatus.IN_PROGRESS)
 
@@ -45,6 +46,16 @@ def ticket_out(ticket: Ticket, now: datetime) -> TicketOut:
     return out
 
 
+def get_own_suggestion(suggestion_id: int, db: Session, user: User) -> TriageSuggestion:
+    """Spec 003: only the person who asked for a suggestion can save a ticket from it."""
+    suggestion = db.get(TriageSuggestion, suggestion_id)
+    if suggestion is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Suggestion not found")
+    if suggestion.requested_by != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your suggestion")
+    return suggestion
+
+
 def get_accessible_ticket(ticket_id: int, db: Session, user: User) -> Ticket:
     """404 if it doesn't exist, 403 if it isn't yours (and you're not an agent)."""
     ticket = get_ticket_or_404(ticket_id, db)
@@ -59,13 +70,23 @@ def create_ticket(
     user: User = Depends(get_current_user),
     now: datetime = Depends(get_now),
 ):
+    suggestion = (
+        get_own_suggestion(payload.triage_suggestion_id, db, user)
+        if payload.triage_suggestion_id is not None
+        else None
+    )
+    if suggestion is not None and suggestion.ticket_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Suggestion already used")
     ticket = Ticket(
-        **payload.model_dump(),
+        **payload.model_dump(exclude={"triage_suggestion_id"}),
         created_by=user.id,  # owner comes from the token
         created_at=now,
-        due_at=compute_due_at(now, payload.priority),  # SLA set by the server only (FR-001)
+        due_at=compute_due_at(now, payload.priority),  # SLA from the SAVED priority (spec 001; 003 FR-013)
     )
     db.add(ticket)
+    if suggestion is not None:
+        db.flush()  # assigns ticket.id
+        record_outcome(suggestion, ticket)  # spec 003 FR-005
     db.commit()
     db.refresh(ticket)
     return ticket_out(ticket, now)
@@ -129,6 +150,10 @@ def update_ticket(
 ):
     ticket = get_accessible_ticket(ticket_id, db, user)
     updates = payload.model_dump(exclude_unset=True)
+    suggestion_id = updates.pop("triage_suggestion_id", None)
+    suggestion = get_own_suggestion(suggestion_id, db, user) if suggestion_id is not None else None
+    if suggestion is not None and suggestion.ticket_id not in (None, ticket.id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Suggestion is for another ticket")
     if "status" in updates:
         new_status = updates["status"]
         if (
@@ -144,6 +169,8 @@ def update_ticket(
     if "priority" in updates:
         # Recalculate from the creation time with the new priority (FR-004).
         ticket.due_at = compute_due_at(ticket.created_at, ticket.priority)
+    if suggestion is not None:
+        record_outcome(suggestion, ticket)  # spec 003 FR-005
     db.commit()
     db.refresh(ticket)
     return ticket_out(ticket, now)

@@ -6,8 +6,14 @@ import FormField from './FormField';
 
 type Errors = Partial<Record<'body', string>>;
 
-export default function CommentForm({ onAdd }: { onAdd: (data: NewComment) => Promise<void> }) {
-  const [body, setBody] = useState('');
+interface Props {
+  onAdd: (data: NewComment) => Promise<void>;
+  /** Text to start with, e.g. an AI draft reply (re-mount with a new key to replace it). */
+  initialBody?: string;
+}
+
+export default function CommentForm({ onAdd, initialBody = '' }: Props) {
+  const [body, setBody] = useState(initialBody);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

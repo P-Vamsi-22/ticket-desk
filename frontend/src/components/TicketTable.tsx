@@ -1,4 +1,4 @@
-import type { Ticket } from '../types/ticket';
+import { CATEGORY_LABELS, type Ticket } from '../types/ticket';
 import DueCell from './DueCell';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
@@ -24,7 +24,8 @@ export default function TicketTable({ tickets }: { tickets: Ticket[] }) {
               <td className="cell-ticket">
                 <a href={`#/tickets/${ticket.id}`}>{ticket.title}</a>
                 <span className="cell-sub">
-                  #{ticket.id}, created {created.format(new Date(ticket.created_at))}
+                  #{ticket.id}, {ticket.category ? CATEGORY_LABELS[ticket.category] : 'Uncategorised'}, created{' '}
+                  {created.format(new Date(ticket.created_at))}
                 </span>
               </td>
               <td>
