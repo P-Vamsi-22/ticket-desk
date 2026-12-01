@@ -1,0 +1,16 @@
+---
+description: Ticket Desk project conventions (always on)
+globs:
+alwaysApply: true
+---
+# Project conventions (Always)
+
+- Start every answer that uses these rules with: `Rules used: project-conventions` (+ any other rule applied).
+- Read `AGENTS.md` for the architecture map and commands before searching the code.
+- Spec first: a new feature needs `specs/NNN-*/spec.md` → `plan.md` → `tasks.md`; each task cites FR/SC ids.
+  Follow `.specify/memory/constitution.md`.
+- Small, focused changes. Don't add a dependency without saying why.
+- Secrets only in `backend/.env` (git-ignored); never put secrets, tokens or passwords in code, logs or commits.
+- Before saying "done": backend `uv run pytest`, frontend `npm run build` + `npm run lint`,
+  and `npx playwright test` in `e2e/` when UI flows change.
+- Commit messages: `type(scope): summary` (feat, fix, spec, plan, tasks, docs, test).
