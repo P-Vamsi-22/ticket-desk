@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: './tests',
   timeout: 30_000,
   retries: 0,
+  // One worker, files in order: the triage test adds a ticket after the SLA counts are checked.
+  workers: 1,
+  fullyParallel: false,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${UI_PORT}`,
@@ -28,6 +31,7 @@ export default defineConfig({
         DATABASE_URL: 'sqlite:///./e2e.db',
         CORS_ORIGINS: `http://localhost:${UI_PORT}`,
         E2E_PASSWORD,
+        LLM_PROVIDER: 'fake', // spec 003: keyword fake, never the real AI service in tests
       },
       reuseExistingServer: false,
       timeout: 120_000,

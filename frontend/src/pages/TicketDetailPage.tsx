@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ApiError, errorMessage } from '../api/client';
 import { addComment, listComments } from '../api/comments';
 import { getTicket, updateTicket } from '../api/tickets';
+import AiTriagePanel from '../components/AiTriagePanel';
+import CategoryBadge from '../components/CategoryBadge';
 import CommentForm from '../components/CommentForm';
 import CommentList from '../components/CommentList';
 import DueCell from '../components/DueCell';
@@ -11,6 +13,7 @@ import PersonName from '../components/PersonName';
 import PriorityBadge from '../components/PriorityBadge';
 import StatusBadge from '../components/StatusBadge';
 import StatusChanger from '../components/StatusChanger';
+import { useSession } from '../hooks/useSession';
 import type { Comment, NewComment, Ticket, TicketStatus } from '../types/ticket';
 import { formatDate } from '../utils/format';
 
@@ -24,6 +27,8 @@ interface Loaded {
 export default function TicketDetailPage({ id }: { id: number }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<Loaded | null>(null);
+  const [draft, setDraft] = useState({ text: '', version: 0 });
+  const isAgent = useSession()?.user.role === 'AGENT';
   const key = `${id}|${reloadKey}`;
 
   useEffect(() => {
@@ -43,6 +48,11 @@ export default function TicketDetailPage({ id }: { id: number }) {
   async function changeStatus(next: TicketStatus) {
     const updated = await updateTicket(id, { status: next });
     setState((prev) => (prev ? { ...prev, ticket: updated } : prev));
+  }
+
+  function takeReply(text: string) {
+    setDraft((prev) => ({ text, version: prev.version + 1 }));
+    document.getElementById('comment-body')?.focus();
   }
 
   async function addNewComment(data: NewComment) {
@@ -97,7 +107,7 @@ export default function TicketDetailPage({ id }: { id: number }) {
             Comments <span className="count">{comments.length}</span>
           </h2>
           <CommentList comments={comments} />
-          <CommentForm onAdd={addNewComment} />
+          <CommentForm key={draft.version} initialBody={draft.text} onAdd={addNewComment} />
         </div>
 
         <aside className="detail-side" aria-label="Ticket details">
@@ -123,6 +133,12 @@ export default function TicketDetailPage({ id }: { id: number }) {
               </dd>
             </div>
             <div>
+              <dt>Category</dt>
+              <dd>
+                <CategoryBadge category={ticket.category} />
+              </dd>
+            </div>
+            <div>
               <dt>Raised by</dt>
               <dd>
                 <PersonName id={ticket.created_by} />
@@ -136,6 +152,13 @@ export default function TicketDetailPage({ id }: { id: number }) {
             </div>
           </dl>
           <StatusChanger key={ticket.status} current={ticket.status} onChange={changeStatus} />
+          {isAgent && (
+            <AiTriagePanel
+              ticket={ticket}
+              onApplied={(updated) => setState((prev) => (prev ? { ...prev, ticket: updated } : prev))}
+              onUseReply={takeReply}
+            />
+          )}
         </aside>
       </div>
     </article>

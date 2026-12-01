@@ -2,6 +2,8 @@ import os
 
 # Test-only secret, set before the app is imported. The real one lives in .env (git-ignored).
 os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
+# Spec 003: tests never call the real AI service (no network, no cost) even if .env has a key.
+os.environ["LLM_PROVIDER"] = "fake"
 
 from dataclasses import dataclass
 from datetime import datetime

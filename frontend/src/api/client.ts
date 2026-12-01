@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -54,8 +54,43 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     throw new ApiError(response.status, title, detail);
   }
 
+  return response;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/**
+ * POST and read a text/plain body as it streams in (spec 003 FR-012).
+ * Calls onText with each new piece; resolves with the full text. Abort with `signal`.
+ */
+export async function streamText(
+  path: string,
+  onText: (piece: string) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await send(path, { method: 'POST', signal });
+  if (!response.body) {
+    const text = await response.text();
+    onText(text);
+    return text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let full = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const piece = decoder.decode(value, { stream: true });
+    if (piece) {
+      full += piece;
+      onText(piece);
+    }
+  }
+  return full;
 }
 
 /** Friendly text for any error thrown by request(). */
