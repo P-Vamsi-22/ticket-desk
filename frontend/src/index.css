@@ -1,84 +1,64 @@
+/* Design tokens – see docs/design.md. Red = overdue only, amber = due today, teal = actions. */
 :root {
-  --bg: #f4f5f9;
-  --surface: #ffffff;
-  --text: #1f2430;
-  --muted: #545c69;
-  --border: #d9dde5;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --link: #4338ca;
-  --focus: rgba(79, 70, 229, 0.35);
-  --danger: #b91c1c;
-  --danger-bg: #fef2f2;
+  --paper: #f6f7f5;
+  --sheet: #ffffff;
+  --ink: #17202a;
+  --graphite: #56616c;
+  --rule: #d7dcdd;
+  --rule-strong: #b9c1c3;
+  --teal: #1f6f68;
+  --teal-strong: #175852;
+  --teal-wash: #e3efed;
+  --red: #b42318;
+  --red-wash: #fbeceb;
+  --amber: #8a5a00;
+  --amber-wash: #fbf1dc;
+  --hatch: #e4e7e6;
+  --focus: #1f6f68;
 
-  --open-fg: #1d4ed8;
-  --open-bg: #dbeafe;
-  --progress-fg: #92400e;
-  --progress-bg: #fef3c7;
-  --resolved-fg: #166534;
-  --resolved-bg: #dcfce7;
-  --closed-fg: #374151;
-  --closed-bg: #e5e7eb;
-  --low-fg: #374151;
-  --low-bg: #f3f4f6;
-  --medium-fg: #1e40af;
-  --medium-bg: #eff6ff;
-  --high-fg: #991b1b;
-  --high-bg: #fee2e2;
+  --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
+  --step--1: 0.8125rem; /* 13 */
+  --step-0: 0.9375rem; /* 15 */
+  --step-1: 1.125rem; /* 18 */
+  --step-2: 1.375rem; /* 22 */
+  --step-3: 1.875rem; /* 30 */
 
-  /* Day 13 redesign: shell, cards, SLA states */
-  --sidebar-bg: #111827;
-  --sidebar-text: #e5e7eb;
-  --sidebar-muted: #9ca3af;
-  --sidebar-active: #1f2937;
-  --overdue-fg: #991b1b;
-  --overdue-bg: #fee2e2;
-  --warning-fg: #92400e;
-  --warning-bg: #fef3c7;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
-  --radius: 12px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
 
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  color: var(--text);
-  background: var(--bg);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
   color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1117;
-    --surface: #181b24;
-    --text: #e5e7eb;
-    --muted: #a6adba;
-    --border: #2f3541;
-    --link: #a5b4fc;
-    --focus: rgba(165, 180, 252, 0.45);
-    --danger: #fca5a5;
-    --danger-bg: #2a1618;
-
-    --open-fg: #bfdbfe;
-    --open-bg: #1e3a8a;
-    --progress-fg: #fde68a;
-    --progress-bg: #78350f;
-    --resolved-fg: #bbf7d0;
-    --resolved-bg: #14532d;
-    --closed-fg: #e5e7eb;
-    --closed-bg: #374151;
-    --low-fg: #e5e7eb;
-    --low-bg: #374151;
-    --medium-fg: #bfdbfe;
-    --medium-bg: #1e3a8a;
-    --high-fg: #fecaca;
-    --high-bg: #7f1d1d;
-
-    --sidebar-bg: #0b0d12;
-    --sidebar-active: #1c2030;
-    --overdue-fg: #fecaca;
-    --overdue-bg: #7f1d1d;
-    --warning-fg: #fde68a;
-    --warning-bg: #78350f;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --paper: #121a1f;
+    --sheet: #19232a;
+    --ink: #e4eaec;
+    --graphite: #9aa7b0;
+    --rule: #2c3a42;
+    --rule-strong: #3d4e57;
+    --teal: #5fb8ad;
+    --teal-strong: #7fcac0;
+    --teal-wash: #1d3634;
+    --red: #f2877e;
+    --red-wash: #3a2022;
+    --amber: #e3b05c;
+    --amber-wash: #362b17;
+    --hatch: #222e35;
+    --focus: #7fcac0;
   }
 }
 
@@ -91,4 +71,13 @@
 body {
   margin: 0;
   min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

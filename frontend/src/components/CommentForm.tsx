@@ -14,7 +14,7 @@ export default function CommentForm({ onAdd }: { onAdd: (data: NewComment) => Pr
 
   function validate(): Errors {
     const found: Errors = {};
-    if (!body.trim()) found.body = 'Comment cannot be empty.';
+    if (!body.trim()) found.body = 'Write a comment before adding it.';
     return found;
   }
 
@@ -38,8 +38,7 @@ export default function CommentForm({ onAdd }: { onAdd: (data: NewComment) => Pr
 
   return (
     <form className="comment-form" onSubmit={handleSubmit} noValidate>
-      <h3>Add a comment</h3>
-      <FormField id="comment-body" label="Comment" error={errors.body}>
+      <FormField id="comment-body" label="Add a comment" error={errors.body}>
         <textarea
           id="comment-body"
           rows={3}

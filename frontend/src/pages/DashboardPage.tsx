@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { getSlaSummary } from '../api/dashboard';
+import { listTickets } from '../api/tickets';
+import DueLine from '../components/DueLine';
 import ErrorMessage from '../components/ErrorMessage';
 import Loading from '../components/Loading';
 import StatCard from '../components/StatCard';
 import { useSession } from '../hooks/useSession';
-import { PRIORITIES, PRIORITY_LABELS, type SlaSummary } from '../types/ticket';
+import { PRIORITIES, PRIORITY_LABELS, type SlaSummary, type Ticket } from '../types/ticket';
 
 interface Loaded {
   key: number;
-  data?: SlaSummary;
+  summary?: SlaSummary;
+  open?: Ticket[];
+  more?: boolean;
   error?: string;
-  at?: Date;
+  at?: number;
 }
 
-const SLA_DAYS = { HIGH: 1, MEDIUM: 3, LOW: 5 } as const;
+const OPEN = new Set(['OPEN', 'IN_PROGRESS']);
+const MAX_ON_LINE = 100; // API page size limit; the counts above always cover every ticket
 
-/** SLA overview: open, overdue, due today, overdue by priority (spec 001 US2, FR-008). */
+/** SLA overview: counts (spec 001 US2, FR-008) + open tickets on the due line. */
 export default function DashboardPage() {
   const isAgent = useSession()?.user.role === 'AGENT';
   const [reloadKey, setReloadKey] = useState(0);
@@ -24,9 +29,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let ignore = false;
-    getSlaSummary()
-      .then((data) => {
-        if (!ignore) setState({ key: reloadKey, data, at: new Date() });
+    Promise.all([getSlaSummary(), listTickets({ page: 1, size: MAX_ON_LINE, status: '', priority: '' })])
+      .then(([summary, page]) => {
+        if (ignore) return;
+        const open = page.items.filter((t) => OPEN.has(t.status));
+        setState({ key: reloadKey, summary, open, more: page.total > page.items.length, at: Date.now() });
       })
       .catch((err: unknown) => {
         if (!ignore) setState({ key: reloadKey, error: errorMessage(err) });
@@ -39,8 +46,8 @@ export default function DashboardPage() {
   const loading = state?.key !== reloadKey;
 
   function renderBody() {
-    if (loading) return <Loading label="Loading SLA overview…" />;
-    if (state?.error || !state?.data) {
+    if (loading) return <Loading label="Loading the dashboard…" />;
+    if (state?.error || !state?.summary || !state.open) {
       return (
         <ErrorMessage
           message={state?.error ?? 'Could not load the dashboard.'}
@@ -48,82 +55,59 @@ export default function DashboardPage() {
         />
       );
     }
-    const data = state.data;
-    const maxOverdue = Math.max(1, ...PRIORITIES.map((p) => data.overdue_by_priority[p]));
+    const data = state.summary;
+    const byPriority = PRIORITIES.slice()
+      .reverse()
+      .filter((p) => data.overdue_by_priority[p] > 0)
+      .map((p) => `${data.overdue_by_priority[p]} ${PRIORITY_LABELS[p].toLowerCase()}`)
+      .join(', ');
+
     return (
       <>
         <div className="stat-grid">
-          <StatCard label="Open" value={data.open} hint="Open or in progress" />
           <StatCard
             label="Overdue"
             value={data.overdue}
-            hint="Past the SLA due date"
+            hint={data.overdue > 0 ? byPriority : 'Nothing is past its SLA'}
             tone={data.overdue > 0 ? 'danger' : 'neutral'}
             href="#/tickets?overdue=1"
-            linkLabel="Show overdue tickets"
+            linkLabel={data.overdue > 0 ? `${byPriority}. Show overdue tickets` : 'Show overdue tickets'}
           />
           <StatCard
             label="Due today"
             value={data.due_today}
-            hint="Due before midnight (IST)"
+            hint="Before midnight IST"
             tone={data.due_today > 0 ? 'warning' : 'neutral'}
           />
+          <StatCard label="Open" value={data.open} hint="Open or in progress" />
         </div>
 
-        <div className="panel-grid">
-          <section className="panel" aria-labelledby="by-priority">
-            <h2 id="by-priority">Overdue by priority</h2>
-            {data.overdue === 0 ? (
-              <p className="state">Nothing is overdue. All tickets are within their SLA.</p>
-            ) : (
-              <ul className="bar-list">
-                {PRIORITIES.slice()
-                  .reverse()
-                  .map((p) => (
-                    <li key={p}>
-                      <span className="bar-label">{PRIORITY_LABELS[p]}</span>
-                      <span className="bar-track" aria-hidden="true">
-                        <span
-                          className={`bar-fill fill-${p.toLowerCase()}`}
-                          style={{ width: `${(data.overdue_by_priority[p] / maxOverdue) * 100}%` }}
-                        />
-                      </span>
-                      <span className="bar-value">{data.overdue_by_priority[p]}</span>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </section>
+        <section className="dueline-section" aria-labelledby="dueline-heading">
+          <h2 id="dueline-heading">Due line</h2>
+          <p className="section-note">
+            Open {isAgent ? 'tickets' : 'tickets you raised'}, placed on the day their SLA runs out.
+            {state.more && ` Showing the first ${MAX_ON_LINE}.`}
+          </p>
+          <DueLine tickets={state.open} now={state.at ?? 0} />
+        </section>
 
-          <section className="panel" aria-labelledby="sla-policy">
-            <h2 id="sla-policy">SLA policy</h2>
-            <dl className="policy">
-              {PRIORITIES.slice()
-                .reverse()
-                .map((p) => (
-                  <div key={p}>
-                    <dt>{PRIORITY_LABELS[p]}</dt>
-                    <dd>
-                      {SLA_DAYS[p]} business day{SLA_DAYS[p] > 1 ? 's' : ''}
-                    </dd>
-                  </div>
-                ))}
-            </dl>
-            <p className="hint">Weekends are skipped. The desk works in IST (UTC+05:30).</p>
-          </section>
-        </div>
+        <p className="policy-line">
+          SLA: high priority 1 business day, medium 3, low 5. Saturdays and Sundays are not counted. Times
+          follow IST.
+        </p>
       </>
     );
   }
 
   return (
-    <section>
+    <section className="page">
       <div className="page-head">
         <div>
           <h1>Dashboard</h1>
           <p className="page-sub">
-            SLA overview of {isAgent ? 'all tickets' : 'your tickets'}
-            {state?.at && !loading && ` · updated ${state.at.toLocaleTimeString(undefined, { timeStyle: 'short' })}`}
+            {isAgent ? 'All open tickets in the desk' : 'Your open tickets'}
+            {state?.at && !loading &&
+              `, updated ${new Date(state.at).toLocaleTimeString(undefined, { timeStyle: 'short' })}`}
           </p>
         </div>
         <button type="button" className="button-secondary" onClick={() => setReloadKey((k) => k + 1)}>

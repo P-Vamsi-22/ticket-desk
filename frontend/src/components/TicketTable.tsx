@@ -1,8 +1,9 @@
 import type { Ticket } from '../types/ticket';
-import { formatDate } from '../utils/format';
 import DueCell from './DueCell';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
+
+const created = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
 export default function TicketTable({ tickets }: { tickets: Ticket[] }) {
   return (
@@ -11,20 +12,20 @@ export default function TicketTable({ tickets }: { tickets: Ticket[] }) {
         <caption className="visually-hidden">Tickets</caption>
         <thead>
           <tr>
-            <th scope="col">#</th>
-            <th scope="col">Title</th>
+            <th scope="col">Ticket</th>
             <th scope="col">Status</th>
             <th scope="col">Priority</th>
-            <th scope="col">Created</th>
             <th scope="col">Due (SLA)</th>
           </tr>
         </thead>
         <tbody>
           {tickets.map((ticket) => (
             <tr key={ticket.id} className={ticket.is_overdue ? 'row-overdue' : undefined}>
-              <td>{ticket.id}</td>
-              <td>
+              <td className="cell-ticket">
                 <a href={`#/tickets/${ticket.id}`}>{ticket.title}</a>
+                <span className="cell-sub">
+                  #{ticket.id}, created {created.format(new Date(ticket.created_at))}
+                </span>
               </td>
               <td>
                 <StatusBadge status={ticket.status} />
@@ -32,7 +33,6 @@ export default function TicketTable({ tickets }: { tickets: Ticket[] }) {
               <td>
                 <PriorityBadge priority={ticket.priority} />
               </td>
-              <td className="nowrap">{formatDate(ticket.created_at)}</td>
               <td>
                 <DueCell ticket={ticket} />
               </td>

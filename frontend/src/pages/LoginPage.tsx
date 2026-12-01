@@ -5,6 +5,7 @@ import { setSession } from '../api/session';
 import FormField from '../components/FormField';
 import { navigate } from '../hooks/useHashRoute';
 import { describedBy } from '../utils/a11y';
+import SlaPicture from '../components/SlaPicture';
 
 type Errors = Partial<Record<'email' | 'password', string>>;
 
@@ -46,15 +47,20 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="login-card">
-      <div className="login-brand">
-        <span className="brand-mark" aria-hidden="true">
-          TD
-        </span>
+    <>
+    <section className="login-panel">
+      <div className="login">
+      <p className="wordmark login-wordmark">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M4 5h16a1 1 0 0 1 1 1v3a2.5 2.5 0 0 0 0 5v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2.5 2.5 0 0 0 0-5V6a1 1 0 0 1 1-1Zm11 2v2h2V7h-2Zm0 4v2h2v-2h-2Zm0 4v2h2v-2h-2Z"
+          />
+        </svg>
         Ticket Desk
-      </div>
+      </p>
       <h1>Log in</h1>
-      <p className="page-sub">Track tickets and their SLA due dates.</p>
+      <p className="page-sub">Raise a ticket, or see what is due next.</p>
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormField id="email" label="Email" error={errors.email}>
           <input
@@ -87,6 +93,9 @@ export default function LoginPage() {
           {saving ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      </div>
     </section>
+    <SlaPicture />
+    </>
   );
 }

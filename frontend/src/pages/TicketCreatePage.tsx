@@ -7,6 +7,13 @@ import { PRIORITIES, PRIORITY_LABELS, type TicketPriority } from '../types/ticke
 import { describedBy } from '../utils/a11y';
 
 type Field = 'title' | 'description';
+
+// Policy text only; the API calculates the real due date (app/sla.py).
+const SLA_HINT: Record<TicketPriority, string> = {
+  HIGH: 'Due within 1 business day.',
+  MEDIUM: 'Due within 3 business days.',
+  LOW: 'Due within 5 business days.',
+};
 type Errors = Partial<Record<Field, string>>;
 
 interface Values {
@@ -60,8 +67,11 @@ export default function TicketCreatePage() {
   }
 
   return (
-    <section className="narrow">
-      <h1>New ticket</h1>
+    <section className="page narrow">
+      <div>
+        <h1>New ticket</h1>
+        <p className="page-sub">Describe the problem. The due date is set from the priority when you create it.</p>
+      </div>
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormField id="title" label="Title" error={errors.title}>
           <input
@@ -82,10 +92,11 @@ export default function TicketCreatePage() {
             aria-describedby={describedBy('description', errors.description)}
           />
         </FormField>
-        <FormField id="priority" label="Priority">
+        <FormField id="priority" label="Priority" hint={SLA_HINT[values.priority]}>
           <select
             id="priority"
             value={values.priority}
+            aria-describedby="priority-hint"
             onChange={(event) => update('priority', event.target.value as TicketPriority)}
           >
             {PRIORITIES.map((value) => (
