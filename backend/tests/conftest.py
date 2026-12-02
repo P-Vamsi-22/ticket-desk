@@ -5,6 +5,7 @@ os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
 # Spec 003: tests never call the real AI service (no network, no cost) even if .env has a key.
 os.environ["LLM_PROVIDER"] = "fake"
 
+import socket
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -21,6 +22,25 @@ from app.models import User, UserRole
 from app.routers import auth as auth_router
 
 PASSWORD = "test-pass-123"
+_real_connect = socket.socket.connect
+_LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}
+_AF_UNIX = getattr(socket, "AF_UNIX", None)  # not available on Windows
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Day 16: tests are deterministic – any connection off this machine fails at once.
+
+    So no test can reach the real AI service (or anything else), even by mistake.
+    """
+
+    def guarded_connect(sock, address):
+        host = address[0] if isinstance(address, tuple) else None
+        if sock.family != _AF_UNIX and host not in _LOCAL_HOSTS:
+            raise ConnectionRefusedError(f"Network access blocked in tests (tried {host!r})")
+        return _real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
 
 
 @dataclass
