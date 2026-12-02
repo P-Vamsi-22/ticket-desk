@@ -11,6 +11,7 @@ import ErrorMessage from '../components/ErrorMessage';
 import Loading from '../components/Loading';
 import PersonName from '../components/PersonName';
 import PriorityBadge from '../components/PriorityBadge';
+import SimilarTickets from '../components/SimilarTickets';
 import StatusBadge from '../components/StatusBadge';
 import StatusChanger from '../components/StatusChanger';
 import { useSession } from '../hooks/useSession';
@@ -159,6 +160,7 @@ export default function TicketDetailPage({ id }: { id: number }) {
               onUseReply={takeReply}
             />
           )}
+          <SimilarTickets ticketId={ticket.id} />
         </aside>
       </div>
     </article>

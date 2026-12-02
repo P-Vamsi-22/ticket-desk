@@ -221,3 +221,22 @@ class AgentRunOut(BaseModel):
     error: str | None
     created_at: UtcDatetime
     tool_calls: list[AgentToolCallOut]
+
+
+# ---------- Spec 006: knowledge-base search ----------
+
+
+class SimilarTicket(BaseModel):
+    id: int
+    title: str
+    status: Literal["RESOLVED", "CLOSED"]
+    priority: str
+    category: str | None
+    score: float  # cosine similarity 0..1
+    resolution: str | None  # latest comment = how it was fixed
+
+
+class SimilarTicketsOut(BaseModel):
+    source: Literal["ai", "unavailable"]
+    items: list[SimilarTicket]
+    latency_ms: int

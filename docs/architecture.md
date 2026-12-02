@@ -125,3 +125,13 @@ Every task cites a requirement id (FR-/SC-). Spec Kit command files: `.claude/sk
    Inspector, acting as `TICKET_MCP_USER`; read-only tools carry `readOnlyHint`.
 6. Tests use `tests/fake_agent_model.py` (scripted tool calls); `eval/agent_scenarios.py` runs 8
    scenarios with the real model, including a prompt injection inside a ticket.
+
+### Similar resolved tickets (spec `specs/006-similar-tickets/`)
+
+1. A ticket that becomes Resolved/Closed is embedded (Gemini `gemini-embedding-001`, 768-d, PII masked:
+   title + description + latest comment) in a background task and stored in Chroma (`backend/.chroma`).
+   Reopen / delete removes it. `uv run python -m app.kb.reindex` rebuilds the store from the database.
+2. `GET /tickets/{id}/similar` embeds the ticket (query vector cached in memory), asks Chroma for the
+   nearest vectors (employees: filtered to their own tickets), drops self / open / weak (< KB_MIN_SCORE)
+   matches, loads the rows with their comments in one query, and returns the top 3 with a score.
+3. Embedding errors → `source: "unavailable"` (HTTP 200). Tests use a hashing fake + in-memory Chroma.

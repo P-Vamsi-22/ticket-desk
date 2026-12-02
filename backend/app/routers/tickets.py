@@ -1,12 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.clock import get_now
 from app.database import get_db
 from app.deps import ensure_ticket_access, get_current_user, is_agent, require_agent
+from app.kb.service import RESOLVED, IndexJob, KnowledgeBase, get_kb, job_for, run_index_job
 from app.models import Ticket, TicketPriority, TicketStatus, TriageSuggestion, User
 from app.schemas import TicketCreate, TicketList, TicketOut, TicketUpdate
 from app.sla import compute_due_at, is_overdue
@@ -144,11 +145,14 @@ def get_ticket(
 def update_ticket(
     ticket_id: int,
     payload: TicketUpdate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
     now: datetime = Depends(get_now),
+    kb: KnowledgeBase = Depends(get_kb),
 ):
     ticket = get_accessible_ticket(ticket_id, db, user)
+    was_resolved = ticket.status in RESOLVED
     updates = payload.model_dump(exclude_unset=True)
     suggestion_id = updates.pop("triage_suggestion_id", None)
     suggestion = get_own_suggestion(suggestion_id, db, user) if suggestion_id is not None else None
@@ -173,15 +177,24 @@ def update_ticket(
         record_outcome(suggestion, ticket)  # spec 003 FR-005
     db.commit()
     db.refresh(ticket)
+    is_resolved = ticket.status in RESOLVED
+    text_changed = is_resolved and ({"title", "description"} & updates.keys())
+    if was_resolved != is_resolved or text_changed:
+        # spec 006: (re)index on Resolved/Closed, remove on reopen – after the response is sent.
+        background.add_task(run_index_job, kb, job_for(ticket))
     return ticket_out(ticket, now)
 
 
 @router.delete("/{ticket_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_ticket(
     ticket_id: int,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     _agent: User = Depends(require_agent),  # role check: only agents may delete
+    kb: KnowledgeBase = Depends(get_kb),
 ):
     ticket = get_ticket_or_404(ticket_id, db)
+    job = IndexJob(ticket.id, ticket.created_by, None)
     db.delete(ticket)
     db.commit()
+    background.add_task(run_index_job, kb, job)  # spec 006: drop it from the knowledge base

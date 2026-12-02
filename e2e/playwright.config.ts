@@ -32,6 +32,7 @@ export default defineConfig({
         CORS_ORIGINS: `http://localhost:${UI_PORT}`,
         E2E_PASSWORD,
         LLM_PROVIDER: 'fake', // spec 003: keyword fake, never the real AI service in tests
+        KB_DIR: './.chroma-e2e', // spec 006: separate vector store, rebuilt by seed_e2e.py
       },
       reuseExistingServer: false,
       timeout: 120_000,
