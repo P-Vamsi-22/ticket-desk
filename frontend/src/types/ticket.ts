@@ -109,3 +109,20 @@ export interface SlaSummary {
   due_today: number;
   overdue_by_priority: Record<TicketPriority, number>;
 }
+
+// Spec 006: knowledge-base search
+export interface SimilarTicket {
+  id: number;
+  title: string;
+  status: 'RESOLVED' | 'CLOSED';
+  priority: TicketPriority;
+  category: TicketCategory | null;
+  score: number; // cosine similarity 0..1
+  resolution: string | null;
+}
+
+export interface SimilarTickets {
+  source: 'ai' | 'unavailable';
+  items: SimilarTicket[];
+  latency_ms: number;
+}

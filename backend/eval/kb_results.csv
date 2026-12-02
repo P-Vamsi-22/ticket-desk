@@ -1,0 +1,11 @@
+n,query,expected,top1,top2,top3,relevant,latency_ms,source
+1,VPN keeps dropping,VPN disconnects every hour,VPN disconnects every hour (0.75),Wi-Fi very slow in meeting room B (0.59),Browser shows certificate warning on intranet (0.59),Y,605,ai
+2,Paper stuck in printer,Printer jams on floor 2,Printer jams on floor 2 (0.78),Keyboard keys stuck (0.63),Wi-Fi very slow in meeting room B (0.62),Y,605,ai
+3,Outlook password popup,Outlook keeps asking for my password,Outlook keeps asking for my password (0.79),Locked out after too many login attempts (0.64),VPN disconnects every hour (0.59),Y,442,ai
+4,People can't hear me on calls,Teams microphone not working,Teams microphone not working (0.77),Wi-Fi very slow in meeting room B (0.64),Projector in conference room shows no signal (0.61),Y,444,ai
+5,Account locked,Locked out after too many login attempts,Locked out after too many login attempts (0.72),Outlook keeps asking for my password (0.64),Cannot open the shared finance drive (0.61),Y,543,ai
+6,Second screen blinking,External monitor flickers,External monitor flickers (0.76),Mouse cursor jumps around (0.62),Projector in conference room shows no signal (0.61),Y,458,ai
+7,No access to S: drive,Cannot open the shared finance drive,Cannot open the shared finance drive (0.84),Browser shows certificate warning on intranet (0.63),Locked out after too many login attempts (0.62),Y,429,ai
+8,Not getting login codes,MFA codes not arriving,MFA codes not arriving (0.72),Locked out after too many login attempts (0.60),Emails to client bounce back (0.59),Y,474,ai
+9,Computer takes forever to boot,Laptop is very slow to start,Laptop is very slow to start (0.77),Laptop battery drains in two hours (0.65),Keyboard keys stuck (0.62),Y,446,ai
+10,Coffee machine broken,(nothing relevant),Printer jams on floor 2 (0.70),Wi-Fi very slow in meeting room B (0.64),Projector in conference room shows no signal (0.64),N,422,ai

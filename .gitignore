@@ -26,5 +26,10 @@ playwright-report/
 .idea/
 .DS_Store
 Thumbs.db
+
 htmlcov/
 .coverage
+
+# Spec 006: knowledge-base vectors (rebuild with: uv run python -m app.kb.reindex)
+.chroma/
+.chroma-e2e/

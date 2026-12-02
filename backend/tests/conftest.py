@@ -6,9 +6,11 @@ os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
 os.environ["LLM_PROVIDER"] = "fake"
 
 import socket
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
+import chromadb
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -17,6 +19,9 @@ from sqlalchemy.pool import StaticPool
 
 from app.clock import get_now
 from app.database import Base, get_db
+from app.kb.embedder import HashingEmbedder
+from app.kb.service import KnowledgeBase, get_kb
+from app.kb.store import TicketVectorStore
 from app.main import app
 from app.models import User, UserRole
 from app.routers import auth as auth_router
@@ -62,7 +67,17 @@ def session_factory():
 
 
 @pytest.fixture()
-def client(session_factory):
+def test_kb():
+    """A fresh in-memory knowledge base per test: hashing embedder (no network) + Chroma in RAM."""
+    client = chromadb.EphemeralClient()
+    name = f"test-{uuid.uuid4().hex}"
+    kb = KnowledgeBase(HashingEmbedder(), TicketVectorStore(client, name))
+    yield kb
+    client.delete_collection(name)
+
+
+@pytest.fixture()
+def client(session_factory, test_kb):
     def override_get_db():
         db = session_factory()
         try:
@@ -71,6 +86,7 @@ def client(session_factory):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_kb] = lambda: test_kb  # spec 006: in-memory vectors, fake embedder
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

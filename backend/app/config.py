@@ -48,3 +48,15 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").strip().lower()
 # Per attempt; 2 attempts + 1 s backoff keeps a suggestion under 25 s (research R3).
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "12"))
+
+# Knowledge-base search (spec 006): "similar resolved tickets" with embeddings.
+GEMINI_EMBED_MODEL = os.environ.get("GEMINI_EMBED_MODEL", "gemini-embedding-001")
+EMBED_DIMENSIONS = int(os.environ.get("EMBED_DIMENSIONS", "768"))
+# Where Chroma keeps the vectors (git-ignored). Rebuild any time: uv run python -m app.kb.reindex
+KB_DIR = os.environ.get("KB_DIR", str(Path(__file__).resolve().parent.parent / ".chroma"))
+# Suggestions below this cosine similarity are not shown. Tuned on the 10-query evaluation
+# (gemini-embedding-001): correct matches 0.72-0.84, unrelated second places 0.59-0.65.
+KB_MIN_SCORE = float(os.environ.get("KB_MIN_SCORE", "0.68"))
+# Cache query vectors in memory, so opening the same ticket again skips the embedding call.
+# Set KB_QUERY_CACHE=0 to measure the uncached ("before") latency.
+KB_QUERY_CACHE = os.environ.get("KB_QUERY_CACHE", "1") != "0"

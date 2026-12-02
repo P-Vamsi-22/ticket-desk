@@ -16,6 +16,7 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - `backend/app/llm.py` – **the only place that calls an LLM** (Gemini client, keyword fake, `get_llm()`)
 - `backend/app/triage/` – PII masking, prompt building, output schema, retry/fallback service
 - `backend/prompts/triage_v1.md` – the triage prompt (versioned; bump the version when it changes)
+- `backend/app/kb/` – similar resolved tickets: embedder, Chroma store, service (`python -m app.kb.reindex`)
 - `backend/app/agent/` – ticket assistant: `tools.py` (scope + approval rules), `runner.py` (agent loop), `mcp_server.py`
 - `backend/alembic/versions/` – migrations 0001–0004
 - `frontend/src/api/` – `client.ts` (fetch + Bearer token + errors + streaming), `session.ts` (token in sessionStorage)
