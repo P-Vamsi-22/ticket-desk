@@ -1,0 +1,12 @@
+# Secret scan (CI job "Secret scan"): gitleaks' default rules + test-only values that are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixed test values used only by pytest / Playwright / CI (never real keys)"
+paths = [
+  '''backend/tests/''',
+  '''e2e/''',
+  '''\.github/workflows/ci\.yml''',
+  '''(^|/)\.env\.example$''',
+]

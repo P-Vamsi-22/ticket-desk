@@ -1282,3 +1282,22 @@ input[type='checkbox'] {
   color: var(--graphite);
   font-size: var(--step--1);
 }
+
+/* Day 18: ops page */
+.ops-section {
+  margin-top: var(--space-6);
+}
+
+.ops-section h2 {
+  margin-bottom: var(--space-3);
+}
+
+.ops-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ops-table td.ops-bad {
+  color: var(--red);
+  font-weight: 650;
+}

@@ -29,7 +29,7 @@ class TicketVectorStore:
             return []
         where = {"created_by": only_owner} if only_owner is not None else None
         res = self._collection.query(query_embeddings=[vector], n_results=k, where=where)
-        return [(int(i), 1.0 - d) for i, d in zip(res["ids"][0], res["distances"][0])]
+        return [(int(i), 1.0 - d) for i, d in zip(res["ids"][0], res["distances"][0], strict=False)]
 
 
 def collection_name(embedder_name: str) -> str:

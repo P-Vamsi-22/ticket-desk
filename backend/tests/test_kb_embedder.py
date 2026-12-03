@@ -53,7 +53,7 @@ def test_hashing_embedder_is_deterministic_and_unit_length():
     h = HashingEmbedder()
     a, b, c = h.embed(["VPN drops", "VPN drops", "Printer jam"], "document")
     assert a == b and math.isclose(sum(x * x for x in a), 1.0)
-    assert sum(x * y for x, y in zip(a, c)) < sum(x * y for x, y in zip(a, b))
+    assert sum(x * y for x, y in zip(a, c, strict=False)) < sum(x * y for x, y in zip(a, b, strict=False))
     assert h.embed(["the and"], "query")[0]  # only stop words -> still a valid vector
 
 

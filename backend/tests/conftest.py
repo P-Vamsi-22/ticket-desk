@@ -8,7 +8,7 @@ os.environ["LLM_PROVIDER"] = "fake"
 import socket
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 import chromadb
 import pytest
@@ -17,13 +17,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import observability
 from app.clock import get_now
 from app.database import Base, get_db
 from app.kb.embedder import HashingEmbedder
 from app.kb.service import KnowledgeBase, get_kb
 from app.kb.store import TicketVectorStore
 from app.main import app
-from app.models import User, UserRole
+from app.models import RequestLog, User, UserRole
 from app.routers import auth as auth_router
 
 PASSWORD = "test-pass-123"
@@ -85,11 +86,19 @@ def client(session_factory, test_kb):
         finally:
             db.close()
 
+    def record_request(method: str, route: str, status: int, duration_ms: int) -> None:
+        with session_factory() as db:  # Day 18: request metrics go to the test DB, not app.db
+            db.add(RequestLog(created_at=datetime.now(UTC).replace(tzinfo=None), method=method,
+                              route=route, status=status, duration_ms=duration_ms))
+            db.commit()
+
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_kb] = lambda: test_kb  # spec 006: in-memory vectors, fake embedder
+    observability.request_recorder = record_request
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+    observability.request_recorder = observability.save_request
 
 
 class FrozenClock:

@@ -47,6 +47,8 @@ Browser (React UI :5174) --fetch + Bearer JWT--> FastAPI (:8001) --SQLAlchemy-->
 | `POST /tickets/{id}/triage` | agent only | category + priority + reason + draft reply |
 | `POST /tickets/{id}/triage/reply/stream` | agent only | draft reply as streamed plain text; 503 if it cannot start |
 | `GET /triage/suggestions` | agent only | suggestion log: suggested vs final, outcome, tokens, latency |
+| `GET /health` | anyone | 200 `{status, database}` / 503 when the database is unreachable |
+| `GET /ops/summary?days=7` | agent only | per day: requests, 4xx/5xx, p50/p95 ms, AI calls, tokens, LLM cost; slowest routes |
 
 ### Authentication and authorization (where auth is handled)
 
@@ -135,3 +137,21 @@ Every task cites a requirement id (FR-/SC-). Spec Kit command files: `.claude/sk
    nearest vectors (employees: filtered to their own tickets), drops self / open / weak (< KB_MIN_SCORE)
    matches, loads the rows with their comments in one query, and returns the top 3 with a score.
 3. Embedding errors → `source: "unavailable"` (HTTP 200). Tests use a hashing fake + in-memory Chroma.
+
+### Shipping and observability (spec `specs/007-ship-the-app/`)
+
+```
+browser ──► web (nginx :8080) ──/api/*──► api (uvicorn :8000) ──► db (Postgres 17)
+                                            │  OTLP/HTTP spans
+                                            └──────────────► jaeger (:16686 UI)
+```
+
+- **CI** `.github/workflows/ci.yml`: backend (uv sync --locked, ruff, migrations, pytest + coverage ≥ 90 %),
+  frontend (oxlint, tsc + vite build), Docker image builds, gitleaks secret scan. Master requires these checks.
+- **Images**: `backend/Dockerfile` (uv build stage → slim runtime, non-root, migrates then serves, healthcheck),
+  `frontend/Dockerfile` (Node build → nginx; `/api` proxied, streaming unbuffered).
+- **Logs**: `LOG_FORMAT=json` → one JSON line per event with `trace_id`; access line per request.
+- **Traces**: `OTEL_EXPORTER_OTLP_ENDPOINT` → request span + AI child spans (`chat`, `embeddings`,
+  `invoke_agent`) with model, tokens, `llm.latency_ms`.
+- **Metrics**: `request_log` rows → `GET /ops/summary` → Ops page (errors, p50/p95, LLM cost per day).
+- **Runbook**: `docs/runbook.md`.

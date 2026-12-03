@@ -42,7 +42,9 @@ class ScriptedAgentModel(Model):
                 id=f"msg_{self.calls}", role="assistant", status="completed", type="message",
                 content=[ResponseOutputText(text=step[1], type="output_text", annotations=[])],
             )
-        return ModelResponse(output=[item], usage=Usage(), response_id=None)
+        # Day 18: fixed token counts per model turn, so cost tracking can be tested.
+        usage = Usage(requests=1, input_tokens=40, output_tokens=10, total_tokens=50)
+        return ModelResponse(output=[item], usage=usage, response_id=None)
 
     def stream_response(self, *args, **kwargs) -> AsyncIterator:  # not used by the app
         raise NotImplementedError

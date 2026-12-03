@@ -240,3 +240,34 @@ class SimilarTicketsOut(BaseModel):
     source: Literal["ai", "unavailable"]
     items: list[SimilarTicket]
     latency_ms: int
+
+
+# ---------- Day 18: ops dashboard ----------
+
+
+class OpsDay(BaseModel):
+    day: str  # YYYY-MM-DD (UTC)
+    requests: int
+    errors_5xx: int
+    errors_4xx: int
+    error_rate: float  # 5xx / requests
+    p50_ms: int | None
+    p95_ms: int | None
+    llm_calls: int
+    llm_input_tokens: int
+    llm_output_tokens: int
+    llm_cost_usd: float
+
+
+class OpsRoute(BaseModel):
+    route: str
+    requests: int
+    errors_5xx: int
+    p95_ms: int | None
+
+
+class OpsSummary(BaseModel):
+    days: list[OpsDay]
+    slowest_routes: list[OpsRoute]
+    price_input_per_m: float
+    price_output_per_m: float

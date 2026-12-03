@@ -18,7 +18,9 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - `backend/prompts/triage_v1.md` – the triage prompt (versioned; bump the version when it changes)
 - `backend/app/kb/` – similar resolved tickets: embedder, Chroma store, service (`python -m app.kb.reindex`)
 - `backend/app/agent/` – ticket assistant: `tools.py` (scope + approval rules), `runner.py` (agent loop), `mcp_server.py`
-- `backend/alembic/versions/` – migrations 0001–0004
+- `backend/app/observability.py` – JSON logs, OpenTelemetry traces (`llm_span` around every AI call), request metrics
+- `backend/app/routers/ops.py` – `/ops/summary`: errors, latency, LLM cost per day (agents)
+- `backend/alembic/versions/` – migrations 0001–0006
 - `frontend/src/api/` – `client.ts` (fetch + Bearer token + errors + streaming), `session.ts` (token in sessionStorage)
 - `frontend/src/hooks/useHashRoute.ts` – routes `#/dashboard`, `#/tickets?overdue=1`, `#/tickets/:id`
 - `frontend/src/pages/`, `frontend/src/components/` – screens and UI parts; tokens in `index.css`, styles in `App.css`
@@ -28,9 +30,10 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - UI: `cd frontend; npm install; npm run dev` → http://localhost:5174
 - Demo data: `cd backend; uv run python seed.py` (password = `SEED_PASSWORD` in `.env`)
 - AI: `GEMINI_API_KEY` + `GEMINI_MODEL` in `backend/.env`; `LLM_PROVIDER=fake` runs offline
+- Docker: `docker compose up --build -d` (web :8080, api :8001, Jaeger :16686) – see `docs/runbook.md`
 
 ## Test (all must pass before a PR)
-- `cd backend; uv run pytest` (always uses the fake LLM – never the network)
+- `cd backend; uv run ruff check .; uv run pytest` (always uses the fake LLM – never the network)
 - `cd frontend; npm run build; npm run lint`
 - `cd e2e; npx playwright test` (own `e2e.db`, ports 8011/5175, fake LLM)
 - AI quality: `cd backend; uv run python eval/run_eval.py` (real model, 20 tickets)
@@ -46,6 +49,8 @@ Full map: `docs/architecture.md`. Feature specs: `specs/NNN-*/` (Spec Kit).
 - SLA: HIGH 1 / MEDIUM 3 / LOW 5 business days, weekends skipped, IST. Call `app/sla.py`.
 - AI: mask PII before sending, validate output with `TriageResult`, retry once, then fall back to
   manual triage; AI only suggests – a person saves. Never log ticket text or keys.
+- Every new AI call goes inside `observability.llm_span(...)` and records tokens with `record_usage`.
+- CI must stay green; add a migration + test with every schema change (CI runs migrations on a fresh DB).
 - UI look: load the `frontend-design` skill and follow `docs/design.md` before changing how anything looks.
 - Secrets only in `backend/.env` (git-ignored). Never log tokens, passwords or API keys.
 

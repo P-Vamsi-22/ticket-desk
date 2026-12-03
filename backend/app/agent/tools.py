@@ -138,7 +138,7 @@ def search_tickets(ctx: ToolContext, query: str = "", status: str | None = None)
             try:
                 stmt = stmt.where(Ticket.status == TicketStatus(status))
             except ValueError:
-                raise ToolFailure(f"Unknown status {status!r}. Use OPEN, IN_PROGRESS, RESOLVED or CLOSED.")
+                raise ToolFailure(f"Unknown status {status!r}. Use OPEN, IN_PROGRESS, RESOLVED or CLOSED.") from None
         words = [w for w in query.lower().replace("#", " ").split() if len(w) >= 3 and w not in STOP_WORDS]
         if words:
             stmt = stmt.where(

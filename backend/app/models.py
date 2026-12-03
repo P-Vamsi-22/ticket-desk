@@ -191,6 +191,8 @@ class AgentRun(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)  # Day 18: for LLM cost per day
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
 
     tool_calls: Mapped[list["AgentToolCall"]] = relationship(
         back_populates="run", cascade="all, delete-orphan", order_by="AgentToolCall.step"
@@ -240,3 +242,19 @@ class AgentAction(Base):
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+# ---------- Day 18: observability ----------
+
+
+class RequestLog(Base):
+    """One API request: route template, status and duration (feeds the ops dashboard)."""
+
+    __tablename__ = "request_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    route: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)

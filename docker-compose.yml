@@ -1,0 +1,71 @@
+# Ticket desk — full stack in containers (Day 18).
+#   cp .env.example .env                    (Postgres password; git-ignored)
+#   cp backend/.env.example backend/.env    (JWT secret, seed password, Gemini key; git-ignored)
+#   docker compose up --build -d
+#   UI http://localhost:8080 · API http://localhost:8001/docs · traces http://localhost:16686
+# Runbook: docs/runbook.md
+
+name: ticket-desk
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ticketdesk
+      POSTGRES_USER: ticketdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketdesk -d ticketdesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    image: ticket-desk-api:local
+    env_file:
+      - path: backend/.env        # secrets: JWT_SECRET, SEED_PASSWORD, GEMINI_API_KEY (never in git)
+        required: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://ticketdesk:${POSTGRES_PASSWORD}@db:5432/ticketdesk
+      CORS_ORIGINS: http://localhost:8080
+      LOG_FORMAT: json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: ticket-api
+      KB_DIR: /data/chroma
+    volumes:
+      - kbdata:/data/chroma
+    ports:
+      - "8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    image: ticket-desk-web:local
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.22.0   # traces UI; receives OTLP on 4318 inside the network only
+    ports:
+      - "16686:16686"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  kbdata:

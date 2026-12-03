@@ -25,7 +25,7 @@ def main() -> int:
             except EmbeddingError as exc:
                 print(f"Embedding failed ({exc}); indexed {start} of {len(tickets)}.")
                 return 1
-            for t, v in zip(batch, vectors):
+            for t, v in zip(batch, vectors, strict=False):
                 kb.store.upsert(t.id, v, t.created_by)
     print(f"Indexed {len(tickets)} resolved/closed tickets with {kb.embedder.name}; store has {kb.store.count()}.")
     return 0

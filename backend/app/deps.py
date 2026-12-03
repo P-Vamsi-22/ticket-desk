@@ -26,7 +26,7 @@ def get_current_user(
     try:
         user_id = int(decode_access_token(token)["sub"])
     except (jwt.PyJWTError, ValueError, KeyError):
-        raise _unauthorized()
+        raise _unauthorized() from None
     user = db.get(User, user_id)
     if user is None:
         raise _unauthorized()

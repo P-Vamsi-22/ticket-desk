@@ -45,7 +45,7 @@ question = "Which plan is customer C-1001 on, and how many open tickets do they 
 contents: list = [types.Content(role="user", parts=[types.Part(text=question)])]
 print(f"[1] app -> model : {question!r} + tool schema 'lookup_customer'")
 
-for turn in range(1, 5):  # max steps, so a confused model cannot loop forever
+for _turn in range(1, 5):  # max steps, so a confused model cannot loop forever
     response = client.models.generate_content(model=MODEL, contents=contents, config=config)
     calls = response.function_calls or []
     if not calls:
