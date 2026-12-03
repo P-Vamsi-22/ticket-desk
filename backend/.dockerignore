@@ -1,0 +1,18 @@
+# Keep secrets, local data and dev-only files out of the image (and the build context).
+.env
+.env.*
+!.env.example
+*.db
+.chroma*/
+.venv/
+__pycache__/
+*.py[oc]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+eval/
+scripts/
+Dockerfile
+.dockerignore

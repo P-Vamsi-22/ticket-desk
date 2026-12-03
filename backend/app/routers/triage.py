@@ -14,6 +14,7 @@ from app.database import get_db
 from app.deps import get_current_user, require_agent
 from app.llm import LLMClient, LLMError, StreamUsage, get_llm
 from app.models import TriageKind, TriageOutcome, TriageSource, TriageSuggestion, User
+from app.observability import end_llm_span, start_llm_span
 from app.routers.tickets import get_ticket_or_404
 from app.schemas import TriageLogItem, TriageRequest, TriageSuggestionOut
 from app.triage.pii import prepare_text
@@ -83,10 +84,12 @@ def stream_reply(
     title, description = prepare_text(ticket.title, ticket.description)  # FR-008
     usage = StreamUsage()
     started = time.perf_counter()
+    span = start_llm_span("chat", llm.model, "reply_stream")  # Day 18: ends after the last chunk
     pieces = llm.stream_text(REPLY_SYSTEM, ticket_message(title, description, want_reply=True), usage)
     try:
         first = next(pieces, "")  # fail before sending headers → proper 503
-    except LLMError:
+    except LLMError as exc:
+        end_llm_span(span, int((time.perf_counter() - started) * 1000), None, None, exc.code)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=FALLBACK_MESSAGE) from None
 
     # The request's DB session may be closed while the body streams, so the log row uses its own.
@@ -102,6 +105,8 @@ def stream_reply(
             error = exc.code
             yield "\n\n[Stopped: AI unavailable. Finish the reply yourself.]"
         finally:
+            end_llm_span(span, int((time.perf_counter() - started) * 1000),
+                         usage.input_tokens, usage.output_tokens, error)
             with Session(bind=bind) as log_db:
                 log_db.add(
                     TriageSuggestion(

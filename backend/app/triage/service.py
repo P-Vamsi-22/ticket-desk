@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient, LLMError, LLMResponse
+from app.observability import llm_span, record_error, record_usage
 from app.models import (
     Ticket,
     TriageKind,
@@ -68,11 +69,14 @@ def _parse_result(text: str, *, want_reply: bool) -> TriageResult:
 def _attempt(llm: LLMClient, system: str, user: str, schema: dict, *, want_reply: bool,
              stats: dict) -> tuple[TriageResult | None, bool]:
     """One call to the model. Returns (result, may_retry); updates stats in place."""
-    try:
-        resp = llm.generate_json(system, user, schema)
-    except LLMError as exc:
-        stats["error"] = exc.code
-        return None, exc.retryable
+    with llm_span("chat", llm.model, "triage") as span:
+        try:
+            resp = llm.generate_json(system, user, schema)
+        except LLMError as exc:
+            record_error(span, exc.code)
+            stats["error"] = exc.code
+            return None, exc.retryable
+        record_usage(span, resp.input_tokens, resp.output_tokens)
     _add_usage(stats, resp)
     try:
         result = _parse_result(resp.text, want_reply=want_reply)

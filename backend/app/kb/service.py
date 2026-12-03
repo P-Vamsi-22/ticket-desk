@@ -18,6 +18,7 @@ from app.deps import is_agent
 from app.kb.embedder import Embedder, EmbeddingError, get_embedder
 from app.kb.store import TicketVectorStore, get_store
 from app.models import Ticket, TicketStatus, User
+from app.observability import llm_span
 from app.triage.pii import mask_pii, prepare_text
 
 log = logging.getLogger("app.kb")
@@ -41,11 +42,13 @@ class KnowledgeBase:
         """Embed a query; repeated queries (same ticket opened again) come from a small cache."""
         key = (self.embedder.name, text)
         if not config.KB_QUERY_CACHE:
-            return self.embedder.embed([text], "query")[0]
+            with llm_span("embeddings", self.embedder.name, "similar_tickets"):
+                return self.embedder.embed([text], "query")[0]
         if key in self._query_cache:
             self._query_cache.move_to_end(key)
             return self._query_cache[key]
-        vector = self.embedder.embed([text], "query")[0]
+        with llm_span("embeddings", self.embedder.name, "similar_tickets"):
+            vector = self.embedder.embed([text], "query")[0]
         self._query_cache[key] = vector
         if len(self._query_cache) > _QUERY_CACHE_SIZE:
             self._query_cache.popitem(last=False)
@@ -106,7 +109,8 @@ def run_index_job(kb: KnowledgeBase, job: IndexJob) -> bool:
         if job.text is None:
             kb.store.remove(job.ticket_id)
         else:
-            vector = kb.embedder.embed([job.text], "document")[0]
+            with llm_span("embeddings", kb.embedder.name, "kb_index"):
+                vector = kb.embedder.embed([job.text], "document")[0]
             kb.store.upsert(job.ticket_id, vector, job.created_by)
     except EmbeddingError as exc:
         log.warning("kb_index ticket=%s ok=False error=%s", job.ticket_id, exc)

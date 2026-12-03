@@ -1,15 +1,20 @@
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config  # fails fast at startup if JWT_SECRET is missing
-from app.routers import agent, auth, kb, comments, dashboard, tickets, triage, users
+from app import observability
+from app.database import get_db
+from app.routers import agent, auth, comments, dashboard, kb, ops, tickets, triage, users
 
 app = FastAPI(title="Ticket API", version="0.1.0")
+observability.setup_logging()
 
 # Day 11: allow the ticket-ui React app (Vite dev server on port 5174) to call this API.
 # Day 12: + Authorization header (Bearer token). No cookies are used, so no allow_credentials.
@@ -20,6 +25,10 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
+# Day 18: request metrics (route, status, ms) + OpenTelemetry traces when an OTLP endpoint is set.
+observability.add_request_metrics(app)
+observability.setup_tracing(app)
+
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(tickets.router)
@@ -28,6 +37,7 @@ app.include_router(dashboard.router)
 app.include_router(triage.router)
 app.include_router(agent.router)
 app.include_router(kb.router)
+app.include_router(ops.router)
 
 # Spec 003: one INFO line per AI suggestion (tokens, latency, outcome – never ticket text or keys).
 _app_log = logging.getLogger("app")
@@ -84,5 +94,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok"}
+def health(db: Session = Depends(get_db)):
+    """Day 18: up AND the database answers. Docker uses it to mark the container healthy."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logging.getLogger("app").exception("health: database unreachable")
+        return JSONResponse(status_code=503, content={"status": "error", "database": "unreachable"})
+    return {"status": "ok", "database": "ok"}

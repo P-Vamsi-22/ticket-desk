@@ -28,6 +28,7 @@ from app import config
 from app.agent import tools
 from app.agent.tools import ToolContext
 from app.models import AgentRun, AgentRunStatus, User
+from app.observability import llm_span, record_error, record_usage
 
 set_tracing_disabled(True)  # no traces are sent to OpenAI; our own log is in agent_runs/agent_tool_calls
 log = logging.getLogger("app.agent")
@@ -141,17 +142,25 @@ async def run_agent(
     if model is None:
         run.status, run.error, answer = AgentRunStatus.FALLBACK, "no_model", FALLBACK_ANSWER
     else:
-        try:
-            result = await Runner.run(
-                build_agent(user, model), question, context=ctx, max_turns=MAX_TURNS
-            )
-            answer = str(result.final_output or "").strip() or FALLBACK_ANSWER
-        except MaxTurnsExceeded:
-            run.status, run.error, answer = AgentRunStatus.MAX_STEPS, "max_turns", MAX_STEPS_ANSWER
-        except Exception as exc:  # AI service down, timeout, bad response: never crash the app
-            run.status, run.error, answer = (
-                AgentRunStatus.FALLBACK, type(exc).__name__[:40], FALLBACK_ANSWER
-            )
+        # Day 18: one span for the whole agent run (all model turns + tool calls), with token totals.
+        with llm_span("invoke_agent", run.model, f"agent_{channel}") as span:
+            try:
+                result = await Runner.run(
+                    build_agent(user, model), question, context=ctx, max_turns=MAX_TURNS
+                )
+                answer = str(result.final_output or "").strip() or FALLBACK_ANSWER
+                usage = result.context_wrapper.usage
+                run.input_tokens, run.output_tokens = usage.input_tokens or None, usage.output_tokens or None
+                record_usage(span, run.input_tokens, run.output_tokens)
+            except MaxTurnsExceeded:
+                run.status, run.error, answer = AgentRunStatus.MAX_STEPS, "max_turns", MAX_STEPS_ANSWER
+                record_error(span, "max_turns")
+            except Exception as exc:  # AI service down, timeout, bad response: never crash the app
+                run.status, run.error, answer = (
+                    AgentRunStatus.FALLBACK, type(exc).__name__[:40], FALLBACK_ANSWER
+                )
+                record_error(span, run.error)
+            span.set_attribute("app.agent.steps", ctx.step)
 
     run.steps = ctx.step
     run.latency_ms = int((time.monotonic() - started) * 1000)

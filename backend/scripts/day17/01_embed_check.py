@@ -26,5 +26,5 @@ query = emb.embed(["VPN keeps dropping"], "query")[0]
 ms = int((time.perf_counter() - t0) * 1000)
 print(f"Model {emb.model}, {len(docs[0])} dimensions, 2 calls in {ms} ms\n")
 print('Cosine similarity to the query "VPN keeps dropping":')
-for text, vec in sorted(zip(texts, docs), key=lambda p: -sum(a * b for a, b in zip(query, p[1]))):
-    print(f"  {sum(a * b for a, b in zip(query, vec)):.3f}  {text}")
+for text, vec in sorted(zip(texts, docs, strict=False), key=lambda p: -sum(a * b for a, b in zip(query, p[1], strict=False))):
+    print(f"  {sum(a * b for a, b in zip(query, vec, strict=False)):.3f}  {text}")

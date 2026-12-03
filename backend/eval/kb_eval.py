@@ -97,7 +97,7 @@ def main(pause: float) -> None:
         db.commit()
         started = time.perf_counter()
         vectors = embedder.embed([document_text(t) for t in library], "document")
-        for t, v in zip(library, vectors):
+        for t, v in zip(library, vectors, strict=False):
             kb.store.upsert(t.id, v, t.created_by)
         index_ms = int((time.perf_counter() - started) * 1000)
 

@@ -6,11 +6,13 @@ interface NavItem {
   href: string;
   label: string;
   active: (route: Route) => boolean;
+  agentsOnly?: boolean;
 }
 
 const NAV: NavItem[] = [
   { href: '#/dashboard', label: 'Dashboard', active: (r) => r.name === 'dashboard' },
   { href: '#/tickets', label: 'Tickets', active: (r) => r.name === 'list' || r.name === 'detail' },
+  { href: '#/ops', label: 'Ops', active: (r) => r.name === 'ops', agentsOnly: true },
 ];
 
 /** Top bar: wordmark, pages, New ticket, who is logged in (spec 001 SC-002: dashboard in 1 click). */
@@ -28,7 +30,7 @@ export default function TopBar({ route, session }: { route: Route; session: Sess
           Ticket Desk
         </a>
         <nav aria-label="Main" className="topnav">
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.agentsOnly || session.user.role === 'AGENT').map((item) => (
             <a key={item.href} href={item.href} aria-current={item.active(route) ? 'page' : undefined}>
               {item.label}
             </a>

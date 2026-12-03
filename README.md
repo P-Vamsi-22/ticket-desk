@@ -12,6 +12,12 @@ dashboard counts.
 | `e2e/` | Playwright end-to-end test (starts its own API :8011 + UI :5175 on `e2e.db`) | `cd e2e` → `npm install` → `npx playwright install chromium` → `npx playwright test` |
 | `specs/` | Spec Kit artifacts: spec, plan, research, data model, API contract, tasks | — |
 
+**Run everything in Docker** (spec `specs/007-ship-the-app/`): `copy .env.example .env` and
+`copy backend\.env.example backend\.env` (fill in) → `docker compose up --build -d` → UI http://localhost:8080,
+API http://localhost:8001/docs, traces http://localhost:16686. Ops: `docs/runbook.md`.
+
+CI (GitHub Actions, `.github/workflows/ci.yml`): lint + tests + build + Docker images + secret scan on every PR.
+
 Tests: `cd backend && uv run pytest` · `cd frontend && npm run build && npm run lint` · `cd e2e && npx playwright test`
 
 Secrets: `backend/.env` (copy from `backend/.env.example`) — never committed.

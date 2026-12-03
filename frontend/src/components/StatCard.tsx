@@ -1,6 +1,6 @@
 interface StatCardProps {
   label: string;
-  value: number;
+  value: number | string;
   hint: string;
   tone?: 'neutral' | 'danger' | 'warning';
   /** When set, the figure is a link (e.g. Overdue → #/tickets?overdue=1). */

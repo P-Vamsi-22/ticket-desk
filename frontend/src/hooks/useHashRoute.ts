@@ -5,6 +5,7 @@ export type Route =
   | { name: 'list'; overdue: boolean }
   | { name: 'new' }
   | { name: 'detail'; id: number }
+  | { name: 'ops' }
   | { name: 'notFound' };
 
 function subscribe(onChange: () => void) {
@@ -22,6 +23,7 @@ export function parseRoute(hashPath: string): Route {
   if (path === '/' || path === '/dashboard') return { name: 'dashboard' };
   if (path === '/tickets') return { name: 'list', overdue: query.get('overdue') === '1' };
   if (path === '/tickets/new') return { name: 'new' };
+  if (path === '/ops') return { name: 'ops' };
   const match = /^\/tickets\/(\d+)$/.exec(path);
   if (match) return { name: 'detail', id: Number(match[1]) };
   return { name: 'notFound' };

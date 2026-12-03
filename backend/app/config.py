@@ -60,3 +60,12 @@ KB_MIN_SCORE = float(os.environ.get("KB_MIN_SCORE", "0.68"))
 # Cache query vectors in memory, so opening the same ticket again skips the embedding call.
 # Set KB_QUERY_CACHE=0 to measure the uncached ("before") latency.
 KB_QUERY_CACHE = os.environ.get("KB_QUERY_CACHE", "1") != "0"
+
+# Day 18: observability.
+# OTLP endpoint for traces (Jaeger in Docker Compose: http://jaeger:4318). Unset = tracing off.
+OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+OTEL_SERVICE_NAME = os.environ.get("OTEL_SERVICE_NAME", "ticket-api")
+LOG_FORMAT = os.environ.get("LOG_FORMAT", "text")  # "json" = one JSON object per line (Compose)
+# LLM price in USD per 1M tokens, for the "LLM cost per day" panel. Set to your model's current price.
+LLM_PRICE_INPUT_PER_M = float(os.environ.get("LLM_PRICE_INPUT_PER_M", "0.10"))
+LLM_PRICE_OUTPUT_PER_M = float(os.environ.get("LLM_PRICE_OUTPUT_PER_M", "0.40"))

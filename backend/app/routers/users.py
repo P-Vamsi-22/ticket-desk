@@ -28,7 +28,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"User with email {payload.email} already exists",
-        )
+        ) from None
     db.refresh(user)
     return user
 
